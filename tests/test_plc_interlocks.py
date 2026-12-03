@@ -50,9 +50,11 @@ def docker_command():
 
 
 def compose(*args):
+    # Docker prints UTF-8 progress characters; the Windows default codec cannot read them.
     env = dict(os.environ, TWIN_SPEED_FACTOR="10")
     return subprocess.run([docker_command(), "compose", *args], cwd=PROJECT_DIR, env=env,
-                          capture_output=True, text=True, timeout=600)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          timeout=600)
 
 
 class StateLog:
@@ -153,8 +155,15 @@ def bring_to(link, target_state):
     # Fan at speed: the burner is enabled
     assert link.wait_for(lambda s: s["burner_enable"], 20) is not None
     if target_state == RUNNING:
-        hold_s = settings.RUN_AT_TEMP_HOLD_S
-        assert link.wait_for(lambda s: s["state"] == RUNNING, hold_s + 30) is not None
+        # At 10x the PLC's PI integral is too slow for the plant, so in STARTING the
+        # zone settles on the lower edge of the 5 C "at temperature" band and sensor
+        # noise keeps restarting the 60 s timer. These tests check interlocks, not
+        # control quality, so hold the simulated zone at the set point until RUNNING.
+        deadline = time.monotonic() + settings.RUN_AT_TEMP_HOLD_S + 30
+        while link.plc_status()["state"] != RUNNING:
+            assert time.monotonic() < deadline, f"not RUNNING: {link.plc_status()}"
+            link.set_zone_temp(settings.ZONE_SETPOINT_C)
+            time.sleep(1.0)
         time.sleep(2)                              # chain up to speed
 
 
@@ -335,13 +344,18 @@ def test_lost_link_to_the_twin_trips(stack):
 
 
 def test_hardwired_estop_works_while_the_plc_program_is_stopped(stack):
-    """Freeze the PLC with the fan and burner on, then press the e-stop at the machine."""
+    """Freeze the PLC with fan, chain and burner on, then press the e-stop at the machine."""
     link, _ = stack
-    bring_to(link, STARTING)
-    time.sleep(3)
+    bring_to(link, RUNNING)
+    # The zone was held at the set point, so the PI starts low; with the fabric load
+    # in RUNNING the burner soon fires harder.
+    deadline = time.monotonic() + 20
+    while link.twin_readings()["burner_firing_fb_pct"] <= 10 and time.monotonic() < deadline:
+        time.sleep(0.2)
     twin = link.twin_readings()
-    # Fan running and burner firing (near the set point the PI fires about 20 %)
+    # Fan running, chain moving, burner firing
     assert twin["fan_current_a"] > 5 and twin["burner_firing_fb_pct"] > 10
+    assert twin["chain_left_m_per_min"] > 20
 
     compose("pause", "plc")                       # PLC frozen: its outputs stay on in the twin
     try:
@@ -354,6 +368,8 @@ def test_hardwired_estop_works_while_the_plc_program_is_stopped(stack):
     assert not twin["fan_running_fb"]
     assert twin["fan_current_a"] == 0.0
     assert twin["burner_firing_fb_pct"] == 0.0
+    # 1 real second is 10 simulated seconds here: the chains have stopped.
+    assert twin["chain_left_m_per_min"] == 0.0 and twin["chain_right_m_per_min"] == 0.0
 
     # Back from the freeze, the PLC sees the e-stop and trips too.
     assert_trip(link, trip_code=1, within_s=3)

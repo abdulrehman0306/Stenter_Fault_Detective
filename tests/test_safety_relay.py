@@ -25,7 +25,8 @@ def machine_running_hot():
 
 
 def test_estop_cuts_fan_and_burner_even_with_plc_outputs_frozen_on():
-    """The PLC program is stopped: its outputs stay on. The e-stop must still cut."""
+    """The PLC program is stopped: its outputs stay on. The e-stop must still cut
+    the fan, the chain and the burner."""
     state, commands, rng = machine_running_hot()
     speed_before_rpm = state.fan_speed_rpm
 
@@ -39,6 +40,10 @@ def test_estop_cuts_fan_and_burner_even_with_plc_outputs_frozen_on():
     assert not state.fan_running
     assert state.fan_current_a == 0.0
     assert state.burner_firing_pct == 0.0
+
+    # The chains are no longer driven and stop within about two seconds.
+    run_for(state, commands, rng, 2.0)
+    assert state.chain_left_m_per_min == 0.0 and state.chain_right_m_per_min == 0.0
 
     # The heavy fan wheel coasts down; it does not stop at once.
     assert 0.0 < state.fan_speed_rpm < speed_before_rpm

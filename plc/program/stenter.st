@@ -292,7 +292,8 @@ PROGRAM StenterSection
   comms_lost := comms_timer.Q;
 
   (* Emergency stop. Protects people. The hardwired safety relay has already
-     cut the fan drive and the burner; the PLC follows with its state. *)
+     cut the fan drive, the chain drives and the burner; the PLC follows
+     with its state. *)
   estop_active := NOT estop_released OR NOT safety_relay_ok;
 
   (* Chamber door. Protects a person inside the chamber from the fan and the heat. *)

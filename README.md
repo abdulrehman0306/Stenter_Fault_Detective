@@ -65,7 +65,7 @@ The twin now runs as a Modbus TCP field device, like a remote I/O station. OpenP
 
 The whole program is written in Structured Text. OpenPLC Runtime compiles only Structured Text (ladder diagrams need the graphical OpenPLC Editor), so the motor start and interlock logic is written as plain boolean statements that read like ladder rungs: each output is its request AND-ed with its permissives.
 
-The emergency stop is hardwired in the twin: a latching safety relay cuts the fan drive and the burner's gas valve directly, independent of the PLC, and only a manual safety reset brings it back. The PLC reads the e-stop and the relay status for its states.
+The emergency stop is hardwired in the twin: a latching safety relay cuts the fan drive, both chain drives and the burner's gas valve directly, independent of the PLC, and only a manual safety reset brings it back. The PLC reads the e-stop and the relay status for its states.
 
 ### How OpenPLC maps Modbus registers to PLC addresses
 
@@ -105,11 +105,11 @@ After a trip the burner and chain stop at once. The fan runs on to cool the cham
 
 ![Emergency stop while running](results/stage2/plc_emergency_stop.png)
 
-*E-stop while running. The hardwired safety relay cuts the fan drive and the burner at once, the heavy fan wheel coasts down (about 2 minutes to below 50 rpm), and the PLC goes to FAULT with the first-out cause "emergency stop". Pulling the e-stop out again is not enough: the PLC refuses its reset until the safety relay has been reset by hand and the fan stands still.*
+*E-stop while running. The hardwired safety relay cuts the fan drive, the chain drives and the burner at once. The chain stops within about 2 seconds, the heavy fan wheel coasts down (about 2 minutes to below 50 rpm), and the PLC goes to FAULT with the first-out cause "emergency stop". Pulling the e-stop out again is not enough: the PLC refuses its reset until the safety relay has been reset by hand and the fan stands still.*
 
 ### What live testing revealed
 
-- **A faster simulated clock changes the control loop.** Running the twin 10 times faster than real time left the zone about 4 C below its set point, because the PLC's PI integrates on its own real-time clock while the heat moved 10 times faster. The interlock tests still use the faster clock (they check limits, not control quality); the demo above runs in real time.
+- **A faster simulated clock changes the control loop.** Running the twin 10 times faster than real time left the zone about 4 C below its set point, because the PLC's PI integrates on its own real-time clock while the heat moved 10 times faster. The interlock tests still use the faster clock (they check limits, not control quality) and hold the simulated zone at the set point while the PLC waits for "at temperature"; the demo above runs in real time.
 - **A one-shot reset can be lost.** OpenPLC sees the twin through a 100 ms poll. A reset pressed in the same instant as the safety reset was correctly refused, because the PLC still saw the relay as off. Operator, demo and tests now wait until the PLC shows no active interlock.
 - **The fan wheel must keep coasting after a safety reset.** A first version of the twin stopped the wheel at once when the drive got its power back. The twin now keeps coasting without a run command, and catches the turning wheel at its present speed when a run command comes (a "flying restart").
 

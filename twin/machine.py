@@ -85,7 +85,7 @@ def step_machine(state, commands, rng, dt_s=settings.TIME_STEP_S):
     step_fan(state, commands, state.zone_temp_c, dt_s, drive_enabled=state.safety_relay_ok)
     step_burner(state, commands, dt_s, gas_valve_powered=state.safety_relay_ok)
     step_damper(state, commands, dt_s)
-    step_conveyor(state, commands, dt_s)
+    step_conveyor(state, commands, dt_s, drives_enabled=state.safety_relay_ok)
     step_zone_temperature(state, dt_s)
     step_thermocouples(state, dt_s)
     state.time_s += dt_s

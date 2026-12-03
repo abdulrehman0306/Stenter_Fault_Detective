@@ -2,8 +2,10 @@
 
 On a real machine the emergency stop does not go through the PLC program.
 The e-stop button opens a hardwired circuit, a safety relay drops out, and its
-contacts cut the fan drive (the VFD's safe torque off input) and the burner's
-gas safety valve directly. This works even if the PLC has stopped or crashed.
+contacts cut the fan drive and both chain drives (the VFDs' safe torque off
+inputs) and the burner's gas safety valve directly. This works even if the
+PLC has stopped or crashed. The chain matters most for people: a running pin
+chain is a crushing hazard.
 
 The safety relay latches: after the e-stop is released it stays off until
 someone presses the blue safety reset button. That way the machine cannot

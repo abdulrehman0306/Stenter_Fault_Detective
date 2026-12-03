@@ -9,15 +9,24 @@ grows with speed.
 import settings
 
 
-def step_conveyor(state, commands, dt_s):
-    """Advance both chain drives by one time step (ramp towards the command)."""
-    if commands.chain_run:
+def step_conveyor(state, commands, dt_s, drives_enabled=True):
+    """Advance both chain drives by one time step (ramp towards the command).
+
+    drives_enabled is False when the safety relay has cut the chain drives.
+    Then the chains are not driven any more: friction in the rails and the
+    fabric tension stop them within about two seconds, much faster than the
+    normal VFD ramp.
+    """
+    if commands.chain_run and drives_enabled:
         target_m_per_min = max(0.0, min(settings.CHAIN_MAX_SPEED_M_PER_MIN,
                                         commands.chain_speed_cmd_m_per_min))
     else:
         target_m_per_min = 0.0
 
-    max_change = settings.CHAIN_RAMP_M_PER_MIN_PER_S * dt_s
+    if drives_enabled:
+        max_change = settings.CHAIN_RAMP_M_PER_MIN_PER_S * dt_s
+    else:
+        max_change = settings.CHAIN_COAST_STOP_M_PER_MIN_PER_S * dt_s
     change = max(-max_change, min(max_change, target_m_per_min - state.chain_left_m_per_min))
     state.chain_left_m_per_min += change
 

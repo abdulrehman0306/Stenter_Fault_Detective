@@ -94,6 +94,7 @@ ZONE_OVERTEMP_TRIP_C = 210.0
 CHAIN_NOMINAL_SPEED_M_PER_MIN = 30.0
 CHAIN_MAX_SPEED_M_PER_MIN = 80.0
 CHAIN_RAMP_M_PER_MIN_PER_S = 3.0      # 0 -> 30 m/min in 10 s
+CHAIN_COAST_STOP_M_PER_MIN_PER_S = 15.0  # drives cut by the safety relay: 30 m/min -> 0 in 2 s
 CHAIN_RIGHT_FOLLOWER_ERROR_PCT = 0.1  # the follower drive is never exactly equal
 CHAIN_PRETENSION_KN = 6.0             # set by the width setting, present at standstill
 CHAIN_DRAG_KN_PER_M_PER_MIN = 0.04    # friction in the chain rails grows with speed
