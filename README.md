@@ -63,6 +63,8 @@ Every sensor has measurement noise, and every run uses a fixed random seed, so t
 
 The twin now runs as a Modbus TCP field device, like a remote I/O station. OpenPLC polls it as a "slave device" and runs the program in [plc/program/stenter.st](plc/program/stenter.st) every 50 ms. The PLC owns the machine states, all interlocks and the zone temperature controller (PI with output limits and anti-windup). The twin only models the machine.
 
+The whole program is written in Structured Text. OpenPLC Runtime compiles only Structured Text (ladder diagrams need the graphical OpenPLC Editor), so the motor start and interlock logic is written as plain boolean statements that read like ladder rungs: each output is its request AND-ed with its permissives.
+
 The emergency stop is hardwired in the twin: a latching safety relay cuts the fan drive and the burner's gas valve directly, independent of the PLC, and only a manual safety reset brings it back. The PLC reads the e-stop and the relay status for its states.
 
 ### How OpenPLC maps Modbus registers to PLC addresses
