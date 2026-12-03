@@ -223,3 +223,39 @@ DAMPER_STICK_SLOWDOWN = 0.5           # at severity 1 the damper moves at half s
 # Chain desynchronisation: the follower (right) chain slowly falls behind the
 # master, for example through a slipping coupling on the follower drive.
 CHAIN_FOLLOWER_SLIP_PCT_PER_MIN = 0.5
+
+# ---------------------------------------------------------------------------
+# Stage 4: OPC UA gateway
+#
+# The gateway reads the PLC through OpenPLC's Modbus server and publishes the
+# values as an OPC UA address space. It writes nothing to the PLC except the
+# advice block below.
+# ---------------------------------------------------------------------------
+OPCUA_PORT = 4840
+OPCUA_NAMESPACE_URI = "urn:stenter-fault-detective:section1"
+GATEWAY_POLL_INTERVAL_S = 0.2         # real seconds between reads of the PLC
+
+# Advice codes (written by the Fault Detective, information only for the PLC).
+# The same numbers are used in OPC UA and in the PLC's %MW20..%MW22.
+ADVICE_WARNING_CODES = {
+    0: "none",
+    1: "watch: unusual, no action needed yet",
+    2: "warning: developing fault",
+    3: "alarm: trip expected soon",
+}
+ADVICE_COMPONENTS = {
+    0: "none",
+    1: "thermocouple T1",
+    2: "thermocouple T2",
+    3: "thermocouple T3",
+    4: "fan motor bearing",
+    5: "fan VFD line contactor",
+    6: "exhaust damper",
+    7: "chain follower drive",
+}
+ADVICE_SAFE_ACTIONS = {
+    0: "none",
+    1: "reduce fan speed",
+    2: "reduce chain speed",
+    3: "controlled stop",
+}

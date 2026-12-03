@@ -1,9 +1,11 @@
-# Stage 2: the machine twin and the PLC.
+# The machine twin, the PLC and the OPC UA gateway.
 #
-#   twin   simulated dryer section, a Modbus TCP field device (port 5020)
-#   plc    OpenPLC Runtime with the stenter program; it polls the twin
-#          web page http://localhost:8080 (default login openplc / openplc)
-#          its own Modbus TCP server is on localhost:5502 (status and commands)
+#   twin     simulated dryer section, a Modbus TCP field device (port 5020)
+#   plc      OpenPLC Runtime with the stenter program; it polls the twin
+#            web page http://localhost:8080 (default login openplc / openplc)
+#            its own Modbus TCP server is on localhost:5502 (status and commands)
+#   gateway  OPC UA server opc.tcp://localhost:4840/stenter/ with the PLC's tags;
+#            writing advice needs OPCUA_ADVICE_USER / OPCUA_ADVICE_PASSWORD from .env
 #
 # Start:  docker compose up -d --build
 # Faster simulated clock (tests, demos):  TWIN_SPEED_FACTOR=10 docker compose up -d
@@ -11,7 +13,7 @@
 services:
   twin:
     build: .
-    image: stenter-twin:latest
+    image: stenter-python:latest
     init: true
     environment:
       TWIN_SPEED_FACTOR: ${TWIN_SPEED_FACTOR:-1}
@@ -42,6 +44,39 @@ services:
     depends_on:
       twin:
         condition: service_healthy
+
+  gateway:
+    build: .
+    image: stenter-python:latest
+    init: true
+    command: ["python", "-m", "gateway.server"]
+    # Fixed host name: it is written into the gateway's certificate.
+    hostname: stenter-gateway
+    environment:
+      GATEWAY_PLC_HOST: 172.30.0.20
+      GATEWAY_PLC_PORT: "502"
+      OPCUA_ENDPOINT_HOST: localhost
+      OPCUA_ADVICE_USER: ${OPCUA_ADVICE_USER:-fault_detective}
+      # Empty password = nobody can write advice (safe default without a .env)
+      OPCUA_ADVICE_PASSWORD: ${OPCUA_ADVICE_PASSWORD:-}
+      GATEWAY_CERT_DIR: /certs
+    volumes:
+      # The gateway's certificate and private key, made on first start, kept here
+      - gateway-certs:/certs
+    ports:
+      - "127.0.0.1:4840:4840"
+    networks:
+      field:
+        ipv4_address: 172.30.0.30
+    depends_on:
+      - plc
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 4840), timeout=2)"]
+      interval: 2s
+      retries: 30
+
+volumes:
+  gateway-certs:
 
 networks:
   field:

@@ -118,6 +118,17 @@ PROGRAM StenterSection
     zone_temp_x10 AT %MW13 : INT;          (* controlled zone temperature, C x 10 *)
     burner_output_x10 AT %MW14 : INT;      (* PI output, % x 10 *)
     interlock_bits AT %MW16 : INT;         (* every interlock condition active now, one bit each *)
+
+    (* ----- Advice from the Fault Detective, written by the OPC UA gateway ----- *)
+    (* Codes: see ADVICE_* in settings.py. Advice is information only: it is never
+       used for an output or an interlock. *)
+    advice_warning_code AT %MW20 : INT;
+    advice_component AT %MW21 : INT;
+    advice_safe_action AT %MW22 : INT;
+    (* The same three values as the PLC read them in this scan (for checking the path) *)
+    advice_seen_warning_code AT %MW24 : INT;
+    advice_seen_component AT %MW25 : INT;
+    advice_seen_safe_action AT %MW26 : INT;
   END_VAR
 
   (* Internal variables (not located, the compiler wants them in their own block) *)
@@ -502,6 +513,13 @@ PROGRAM StenterSection
   (* Status for the HMI *)
   zone_temp_x10 := REAL_TO_INT(zone_temp_c * 10.0);
   burner_output_x10 := REAL_TO_INT(burner_cmd_pct * 10.0);
+
+  (* Advice from the Fault Detective. For now the PLC only reads it and echoes
+     it back, so the path gateway -> PLC -> gateway can be checked end to end.
+     Deciding whether to accept a safe action comes later, inside PLC limits. *)
+  advice_seen_warning_code := advice_warning_code;
+  advice_seen_component := advice_component;
+  advice_seen_safe_action := advice_safe_action;
 END_PROGRAM
 
 

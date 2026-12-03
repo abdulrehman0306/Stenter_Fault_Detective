@@ -78,7 +78,7 @@ OpenPLC polls the twin and copies its registers into fixed PLC addresses, starti
 | Input registers 0-11 | `%IW100` - `%IW111` | speeds, current, temperatures (x 10 or x 100), heartbeat |
 | Holding registers 0-3 | `%QW100` - `%QW103` | fan speed, burner firing, chain speed, damper command |
 
-OpenPLC's own Modbus server (for the HMI and the tests) gives access to `%MW0..` at holding register 1024 and up: operator commands (start, stop, reset, hold) and status (state, first-out trip code, warnings).
+OpenPLC's own Modbus server (for the OPC UA gateway and the tests) gives access to `%MW0..` at holding register 1024 and up: operator commands (start, stop, reset, hold), status (state, first-out trip code, warnings) and, from Stage 4, the advice block (`%MW20..%MW26`).
 
 ### Machine states and interlocks
 
@@ -164,12 +164,85 @@ What the other runs show:
 
 The plots for every fault are in [results/stage3](results/stage3). This is the reference for the later stages: the Fault Detective has to name the cause, and do it before these trips.
 
+## Stage 4: the OPC UA gateway
+
+```
+ Twin  <-- Modbus TCP -->  PLC (OpenPLC)  <-- Modbus TCP -->  OPC UA gateway  <-- OPC UA -->  Fault Detective, HMI,
+                                           polled every 0.2 s  (asyncua)                     any OPC UA client
+                                           advice block only <--
+```
+
+The gateway ([gateway/server.py](gateway/server.py)) reads the PLC through OpenPLC's Modbus server and publishes every value as an OPC UA variable, in engineering units, with a time stamp and a quality. It talks only to the PLC, never to the twin: clients see the machine as the PLC sees it. The twin's simulated time and its list of active faults (the answer key) are not in the address space.
+
+### The address space
+
+Everything sits below `Objects / Stenter / Section1`, one object per machine part. This is the tree as an OPC UA client sees it (printed by `python -m gateway.browse`):
+
+```
+Stenter
+    Section1
+        Fan              SpeedFeedback (rpm), MotorCurrent (A), WindingTemperature (°C),
+                         RunningFeedback, RunCommand, SpeedCommand (%)
+        HeatingZone      T1, T2, T3 (°C), ControlledTemperature (°C), BurnerOutput (%),
+                         BurnerFiringCommand (%), BurnerFiringFeedback (%), BurnerEnable
+        ExhaustDamper    Position (%), Command (%)
+        ChainConveyor    LeftSpeed, RightSpeed (m/min), Tension (kN), RunCommand, SpeedCommand (m/min)
+        Safety           DoorClosed, EStopReleased, SafetyRelayOk
+        Machine          State, StateName, TripCode, TripName, WarningBits, InterlockBits, FieldIoHeartbeat
+        Advice           WarningCode, SuspectedComponent, SafeAction       (writable)
+                         ...SeenByPlc (the PLC's echo), ...Text (the codes in words)
+```
+
+Every node has a readable node id such as `ns=2;s=Stenter.Section1.Fan.MotorCurrent`. Analog values use the standard `AnalogItemType`, with their unit (UNECE code, as OPC UA expects) and their normal range as properties. The whole tag table, PLC address and scaling of each value, is in [gateway/tags.py](gateway/tags.py).
+
+### OPC UA and Modbus registers, side by side
+
+| | Modbus registers | OPC UA |
+|---|---|---|
+| What a value is | a 16-bit number at an address, like `%IW101` = 2843 | a node with a name, a data type and a place in a tree: `Section1/Fan/MotorCurrent` = 28.43 |
+| Meaning | only in the documentation: which address, which scale, which unit | carried by the server: description, unit, range, data type |
+| Finding values | you must know the addresses | a client browses the tree and finds them |
+| Quality and time | none: an old value looks the same as a live one | every value has a status code and a source time stamp |
+| Getting changes | the client polls | the client can subscribe and is told when a value changes |
+| Security | none in the protocol | encrypted and signed connections, certificates, user logins, per-node access rights |
+
+In this project Modbus stays where it belongs, between the PLC and its field I/O. OPC UA is the clean, self-describing layer above the PLC for everything that only reads the machine or gives advice.
+
+### Quality when the PLC is lost
+
+If the gateway cannot read the PLC, every value turns into an empty value with the quality `BadCommunicationError`, following the OPC UA rule that a Bad value has no usable content. A client can never mistake an old value for a live one.
+
+### Security
+
+The gateway has two endpoints at `opc.tcp://localhost:4840/stenter/`, published only on this computer:
+
+- **None**: no encryption, for browsing with any OPC UA tool.
+- **Basic256Sha256, Sign & Encrypt**: signed and encrypted with the gateway's certificate.
+
+Anonymous clients may browse, read and subscribe, but cannot write anything. Only one user may write, and only the three advice variables: the user and password come from the git-ignored `.env` (see `.env.example`). The password is not sent as plain text even over the None endpoint: the gateway asks clients to encrypt it with the gateway's certificate, and OPC UA clients do so. Without a password in `.env`, nobody can write.
+
+The gateway makes its own self-signed certificate on first start and keeps it in a Docker volume; certificates and keys are never committed. A real plant would add a list of trusted client certificates; this gateway accepts any client certificate.
+
+### The advice path to the PLC
+
+Advice written in OPC UA goes to three PLC words (`%MW20..%MW22`). The gateway checks each value against the known codes in [settings.py](settings.py) and refuses anything else. These three words are the only thing the gateway can write in the PLC; a test checks that every other PLC register and every output stays untouched.
+
+For now the PLC only reads the advice and echoes it into `%MW24..%MW26`, which the gateway publishes as `...SeenByPlc`. This proves the whole path, OPC UA to PLC and back. Whether the PLC accepts a safe action, inside its own limits, comes in Stage 6.
+
+### What live testing revealed
+
+- **A Bad value must be empty.** A first version kept the last value next to the Bad quality. The OPC UA rule (and asyncua) say a Bad value carries no content, so the test expectation was wrong, not the server. The gateway now publishes an empty value with the quality, which is safer: no client can use a stale number by mistake.
+- **Retries hide a lost PLC.** The Modbus client library retries each request 3 times by default, so a PLC that stopped answering was only noticed after about 4 s. The gateway's poll loop already asks again every 0.2 s, so the client now does not retry, and a lost PLC shows as Bad after about 1 s.
+- **The certificate must name the host the client uses.** A container gets a new random host name every time it is recreated, so the first certificate named a host nobody connects to and was made again on every start. The gateway container now has a fixed host name, and its certificate names both that and `localhost`.
+
 ## How to run
 
 ```
 pip install -r requirements.txt
 python -m twin.run_healthy                      # Stage 1: the twin on its own
-docker compose up -d --build                    # Stage 2: twin + OpenPLC
+cp .env.example .env                            # then choose your own advice password
+docker compose up -d --build                    # twin + OpenPLC + OPC UA gateway
+python -m gateway.browse                        # Stage 4: print the OPC UA address space
 python -m plc.reactive_baseline                 # Stage 3: every fault, PLC only, real time
 python -m plc.reactive_baseline sticky_damper   # Stage 3: one fault
 python -m pytest -m "not plc"                   # quick tests, no Docker
@@ -178,7 +251,7 @@ python -m pytest                                # all tests, starts Docker itsel
 
 The reactive baseline starts a fresh stack for each fault and runs it in real time, because a faster clock changes the PLC's control loop (see Stage 2). A full run of all six faults takes a long time; `--plot-only` redraws the plots from the saved tables.
 
-The OpenPLC web page is at http://localhost:8080 (OpenPLC's default login). For tests and demos the twin can run faster than real time: `TWIN_SPEED_FACTOR=10`. The PLC's own timers always run in real time.
+The OpenPLC web page is at http://localhost:8080 (OpenPLC's default login). The OPC UA gateway is at `opc.tcp://localhost:4840/stenter/`; any OPC UA client (for example UaExpert) can browse it anonymously. For tests and demos the twin can run faster than real time: `TWIN_SPEED_FACTOR=10`. The PLC's own timers always run in real time.
 
 ## Project layout
 
@@ -201,5 +274,8 @@ plc/link.py               talks to the PLC and the twin from outside (tests, dem
 plc/stack.py              starts and stops the Docker stack from Python
 plc/demo_stage2.py        normal day and emergency stop demo
 plc/reactive_baseline.py  runs each fault with the PLC alone and records the trip
+gateway/tags.py           which PLC address becomes which OPC UA variable
+gateway/server.py         the OPC UA gateway (asyncua)
+gateway/browse.py         prints the address space as a client sees it
 tests/                    pytest checks
 ```
