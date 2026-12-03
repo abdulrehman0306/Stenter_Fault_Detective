@@ -28,11 +28,19 @@ def step_burner(state, commands, dt_s, gas_valve_powered=True):
         state.burner_firing_pct = 0.0
 
 
-def step_damper(state, commands, dt_s):
-    """The damper actuator moves towards the command at a fixed speed."""
+def step_damper(state, commands, dt_s, stick_band_pct=0.0, rate_factor=1.0):
+    """The damper actuator moves towards the command at a fixed speed.
+
+    A healthy damper has stick_band_pct 0 and rate_factor 1. A sticky damper
+    (injected fault) only moves while it is further than stick_band_pct from
+    its command, so it stops short, and moves at rate_factor of normal speed.
+    """
     target_pct = max(0.0, min(100.0, commands.damper_cmd_pct))
-    max_move_pct = settings.DAMPER_RATE_PCT_PER_S * dt_s
-    move_pct = max(-max_move_pct, min(max_move_pct, target_pct - state.damper_pos_pct))
+    error_pct = target_pct - state.damper_pos_pct
+    if abs(error_pct) <= stick_band_pct:
+        return
+    max_move_pct = settings.DAMPER_RATE_PCT_PER_S * rate_factor * dt_s
+    move_pct = max(-max_move_pct, min(max_move_pct, error_pct))
     state.damper_pos_pct += move_pct
 
 

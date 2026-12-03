@@ -15,6 +15,7 @@ from pymodbus.client import ModbusTcpClient
 
 import settings
 from twin import field_io
+from twin.faults import FAULT_NAMES
 
 MW_BASE = 1024
 
@@ -98,8 +99,8 @@ class PlantLink:
         self.twin.write_register(address, value & 0xFFFF, device_id=settings.TWIN_MODBUS_DEVICE_ID)
 
     def twin_readings(self):
-        """Twin sensor values in engineering units, plus its simulated time."""
-        count = len(field_io.INPUT_REGISTERS) + 2
+        """Twin sensor values in engineering units, its simulated time and the active simulated faults."""
+        count = field_io.INPUT_REGISTER_COUNT
         reply = self.twin.read_input_registers(0, count=count, device_id=settings.TWIN_MODBUS_DEVICE_ID)
         if reply.isError():
             raise ConnectionError(f"twin read failed: {reply}")
@@ -108,6 +109,8 @@ class PlantLink:
                   for i, (name, scale) in enumerate(field_io.INPUT_REGISTERS)}
         values["sim_time_s"] = ((regs[field_io.SIM_TIME_REGISTER] << 16)
                                 | regs[field_io.SIM_TIME_REGISTER + 1]) / 10.0
+        fault_bits = regs[field_io.SIM_ACTIVE_FAULTS_REGISTER]
+        values["active_faults"] = [name for i, name in enumerate(FAULT_NAMES) if fault_bits & (1 << i)]
         bits = self.twin.read_discrete_inputs(0, count=len(field_io.DISCRETE_INPUTS),
                                               device_id=settings.TWIN_MODBUS_DEVICE_ID).bits
         for i, name in enumerate(field_io.DISCRETE_INPUTS):
@@ -141,6 +144,19 @@ class PlantLink:
     def release_all_forces(self):
         for i in range(len(field_io.INPUT_REGISTERS)):
             self.twin_write(field_io.SIM_FORCE_ON_BASE + i, 0)
+
+    def inject_fault(self, name, start_s, severity):
+        """Inject a simulated fault into the twin, starting at start_s (twin simulated time)."""
+        base = field_io.SIM_FAULT_BASE + FAULT_NAMES.index(name) * field_io.SIM_FAULT_REGISTERS_PER_FAULT
+        start = int(round(start_s))
+        self.twin_write(base + 1, start >> 16)
+        self.twin_write(base + 2, start & 0xFFFF)
+        self.twin_write(base + 3, int(round(severity * 1000)))
+        self.twin_write(base, field_io.SIM_FAULT_INJECT)    # last: the twin acts on this one
+
+    def remove_fault(self, name):
+        base = field_io.SIM_FAULT_BASE + FAULT_NAMES.index(name) * field_io.SIM_FAULT_REGISTERS_PER_FAULT
+        self.twin_write(base, field_io.SIM_FAULT_REMOVE)
 
     # ----- Waiting -----
     def wait_for(self, condition, timeout_s, poll_s=0.1):

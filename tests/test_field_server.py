@@ -10,6 +10,7 @@ from pymodbus.client import AsyncModbusTcpClient
 
 import settings
 from twin import field_io
+from twin.faults import FAULT_NAMES
 from twin.field_server import publish_measurements, read_plc_commands, read_sim_controls, start_field_server
 from twin.machine import new_machine, step_machine
 
@@ -92,6 +93,38 @@ def test_shop_floor_actions_and_forces():
         # The warm-start helper acts once and clears itself
         reply = await client.read_holding_registers(field_io.SIM_SET_ZONE_TEMP, count=1, device_id=DEVICE)
         assert reply.registers == [0]
+        client.close()
+        await server.shutdown()
+
+    asyncio.run(check())
+
+
+def test_faults_can_be_injected_and_removed_through_the_registers():
+    async def check():
+        server, client = await connected_pair()
+        state, _, _ = new_machine()
+        drift = FAULT_NAMES.index("thermocouple_drift")
+        base = field_io.SIM_FAULT_BASE + drift * field_io.SIM_FAULT_REGISTERS_PER_FAULT
+        start_s = 70_000                                  # needs both 16-bit words
+        await client.write_registers(base, [field_io.SIM_FAULT_INJECT, start_s >> 16, start_s & 0xFFFF, 500],
+                                     device_id=DEVICE)
+        await read_sim_controls(server, state)
+        assert state.faults.injected == {"thermocouple_drift": (70_000.0, 0.5)}
+        # The command acts once and clears itself
+        reply = await client.read_holding_registers(base, count=1, device_id=DEVICE)
+        assert reply.registers == [0]
+
+        # The active-fault register shows it only once it has started (answer key, not for the PLC)
+        forced = [None] * len(field_io.INPUT_REGISTERS)
+        for time_s, expected_bits in [(69_999.0, 0), (70_000.0, 1 << drift)]:
+            state.time_s = time_s
+            await publish_measurements(server, state, heartbeat=1, forced=forced)
+            reply = await client.read_input_registers(field_io.SIM_ACTIVE_FAULTS_REGISTER, count=1, device_id=DEVICE)
+            assert reply.registers == [expected_bits]
+
+        await client.write_register(base, field_io.SIM_FAULT_REMOVE, device_id=DEVICE)
+        await read_sim_controls(server, state)
+        assert state.faults.injected == {}
         client.close()
         await server.shutdown()
 

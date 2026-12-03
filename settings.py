@@ -42,6 +42,7 @@ FAN_OPERATING_SPEED_PCT = 90.0        # normal running speed, % of 50 Hz
 FAN_SHAFT_POWER_FULL_SPEED_COLD_KW = 13.0
 
 # Bearing friction as % of rated motor torque. A new bearing is about 1 %.
+# (Worn and seized bearings: see the Stage 3 fault values at the end.)
 BEARING_FRICTION_NEW_PCT = 1.0
 
 # Motor heating: winding temperature rise above ambient at rated losses, and how
@@ -164,3 +165,61 @@ TWIN_UPDATE_INTERVAL_S = 0.05         # real seconds between register updates
 TWIN_DEFAULT_SPEED_FACTOR = 1.0
 
 PLC_MODBUS_PORT = 502                 # OpenPLC's own Modbus TCP server inside its container
+
+# ---------------------------------------------------------------------------
+# Stage 3: injected faults (all simulated)
+#
+# Each fault has a start time (simulated seconds since the twin started) and a
+# severity from 0 to 1. Severity 1 is the fault as described by the values
+# below; 0.5 develops half as fast or is half as bad. Switch faults on here,
+# for example {"thermocouple_drift": (600.0, 1.0)}, or while the twin runs
+# through its fault registers (see twin/field_io.py).
+# ---------------------------------------------------------------------------
+INJECTED_FAULTS = {}
+FAULT_RANDOM_SEED_OFFSET = 1000       # faults draw their own random numbers, so the
+                                      # sensor noise stays the same as in a healthy run
+
+# The thermocouple that the thermocouple faults act on
+FAULTY_THERMOCOUPLE = "zone_t3_c"
+FAULTY_THERMOCOUPLE_INDEX = 2
+
+# Thermocouple failure (the real fault): a bad contact in the hot junction.
+# Below the onset temperature the sensor reads correctly. As it warms up the
+# reading turns erratic, more and more the hotter it gets. Near full
+# temperature the contact opens for short moments; the input card then reads
+# the top of its range (upscale burnout), which is an over-temperature to the PLC.
+TC_FAILURE_ONSET_C = 140.0            # sensor temperature where the erratic reading starts
+TC_FAILURE_FULL_C = 175.0             # ... and where it is fully erratic
+TC_FAILURE_ERRATIC_SD_C = 6.0         # size of the jumps when fully erratic (standard deviation)
+TC_FAILURE_ERRATIC_HOLD_S = 2.0       # a wrong value holds this long on average, then jumps
+TC_FAILURE_OPEN_FROM_LEVEL = 0.6      # opens start beyond 60 % of the way from onset to full
+TC_FAILURE_OPENS_PER_MIN = 0.5        # how often the contact opens when fully hot
+TC_FAILURE_OPEN_S = (0.2, 1.0)        # shortest and longest open
+TC_BURNOUT_READING_C = 400.0          # top of the input range (0-400 C), shown when the circuit is open
+
+# Thermocouple drift: the reading moves away from the true temperature (upwards)
+TC_DRIFT_C_PER_MIN = 2.0              # much faster than real drift, so a run stays short
+
+# Bearing wear on the fan motor: friction grows slowly, then the bearing seizes.
+# Wear 0 % = new, 100 % = end of life, 100 to 200 % = seizing, 200 % = seized.
+BEARING_WEAR_TIME_S = 25 * 60.0       # new to end of life (much faster than real)
+BEARING_FRICTION_WORN_EXTRA_PCT = 5.0  # extra friction torque at end of life, % of rated
+BEARING_FRICTION_SEIZED_PCT = 120.0   # friction torque of a seized bearing, % of rated
+BEARING_SEIZURE_TIME_S = 20.0         # end of life to fully seized
+
+# Contactor chatter: the line contactor on the fan VFD's supply drops out for
+# short moments. Without supply the VFD switches its output off (undervoltage),
+# the wheel coasts and the "running" relay drops; when the supply comes back
+# the VFD catches the turning wheel (flying restart). It gets worse over time.
+CHATTER_DEVELOP_TIME_S = 15 * 60.0    # from first drop-outs to the worst
+CHATTER_DROPOUTS_PER_MIN = (0.5, 6.0)  # at the start and at the worst
+CHATTER_DROPOUT_S = (0.1, 3.0)        # shortest drop-out, and longest at the worst
+
+# Sticky damper: friction in the damper linkage. The actuator only moves when
+# it is further than the stick band from its command, and then more slowly.
+DAMPER_STICK_BAND_PCT = 20.0
+DAMPER_STICK_SLOWDOWN = 0.5           # at severity 1 the damper moves at half speed
+
+# Chain desynchronisation: the follower (right) chain slowly falls behind the
+# master, for example through a slipping coupling on the follower drive.
+CHAIN_FOLLOWER_SLIP_PCT_PER_MIN = 0.5

@@ -12,6 +12,8 @@ import numpy as np
 import settings
 from twin.conveyor import step_conveyor
 from twin.fan import step_fan
+from twin.faults import (FaultState, apply_sensor_faults, chain_follower_slip_pct, damper_stick,
+                         new_fault_state, step_physical_faults)
 from twin.heating_zone import step_burner, step_damper, step_thermocouples, step_zone_temperature
 from twin.safety_relay import step_safety_relay
 
@@ -40,7 +42,8 @@ class MachineState:
     fan_load_torque_pct: float = 0.0
     fan_current_a: float = 0.0
     winding_temp_c: float = settings.MOTOR_AMBIENT_TEMP_C
-    bearing_wear_pct: float = 0.0           # 0 = new bearing (healthy in Stage 1)
+    bearing_wear_pct: float = 0.0           # 0 = new bearing (grows only with the bearing wear fault)
+    line_contactor_closed: bool = True      # supply to the fan VFD (drops out with contactor chatter)
 
     # Heating zone
     burner_firing_pct: float = 0.0
@@ -64,16 +67,22 @@ class MachineState:
     # Latest sensor readings with noise, refreshed every step
     measured: dict = field(default_factory=dict)
 
+    # Injected faults (simulated), see twin/faults.py
+    faults: FaultState = field(default_factory=FaultState)
 
-def new_machine(seed=settings.RANDOM_SEED):
+
+def new_machine(seed=settings.RANDOM_SEED, faults=None):
     """Create a cold, stopped machine and its noise generator.
 
+    Inputs: seed, faults (dict fault name -> (start_s, severity); default
+    settings.INJECTED_FAULTS, which is empty: a healthy machine).
     Output: (state, commands, rng). The noise generator has a fixed seed, so
     two runs with the same seed give exactly the same numbers.
     """
     state = MachineState()
     commands = Commands()
     rng = np.random.default_rng(seed)
+    state.faults = new_fault_state(seed, faults)
     state.measured = measure_sensors(state, rng)
     return state, commands, rng
 
@@ -82,10 +91,16 @@ def step_machine(state, commands, rng, dt_s=settings.TIME_STEP_S):
     """Advance the whole machine by one time step and refresh the sensor values."""
     # The hardwired safety relay acts first and does not depend on any command.
     step_safety_relay(state)
-    step_fan(state, commands, state.zone_temp_c, dt_s, drive_enabled=state.safety_relay_ok)
+    step_physical_faults(state, dt_s)
+
+    # The fan VFD needs its supply (line contactor) and no safe torque off.
+    fan_drive_powered = state.safety_relay_ok and state.line_contactor_closed
+    step_fan(state, commands, state.zone_temp_c, dt_s, drive_enabled=fan_drive_powered)
     step_burner(state, commands, dt_s, gas_valve_powered=state.safety_relay_ok)
-    step_damper(state, commands, dt_s)
-    step_conveyor(state, commands, dt_s, drives_enabled=state.safety_relay_ok)
+    stick_band_pct, damper_rate_factor = damper_stick(state)
+    step_damper(state, commands, dt_s, stick_band_pct, damper_rate_factor)
+    step_conveyor(state, commands, dt_s, drives_enabled=state.safety_relay_ok,
+                  follower_slip_pct=chain_follower_slip_pct(state))
     step_zone_temperature(state, dt_s)
     step_thermocouples(state, dt_s)
     state.time_s += dt_s
@@ -93,6 +108,7 @@ def step_machine(state, commands, rng, dt_s=settings.TIME_STEP_S):
     # Noise is drawn every step, not only when someone reads the sensors.
     # That way the numbers do not depend on how often they are read.
     state.measured = measure_sensors(state, rng)
+    apply_sensor_faults(state, dt_s)
 
 
 # Analog sensors: (name, how to get the true value, noise standard deviation)

@@ -9,13 +9,15 @@ grows with speed.
 import settings
 
 
-def step_conveyor(state, commands, dt_s, drives_enabled=True):
+def step_conveyor(state, commands, dt_s, drives_enabled=True, follower_slip_pct=0.0):
     """Advance both chain drives by one time step (ramp towards the command).
 
     drives_enabled is False when the safety relay has cut the chain drives.
     Then the chains are not driven any more: friction in the rails and the
     fabric tension stop them within about two seconds, much faster than the
     normal VFD ramp.
+    follower_slip_pct is how far the follower chain falls behind the master
+    (0 when healthy; grows with the chain desynchronisation fault).
     """
     if commands.chain_run and drives_enabled:
         target_m_per_min = max(0.0, min(settings.CHAIN_MAX_SPEED_M_PER_MIN,
@@ -30,7 +32,7 @@ def step_conveyor(state, commands, dt_s, drives_enabled=True):
     change = max(-max_change, min(max_change, target_m_per_min - state.chain_left_m_per_min))
     state.chain_left_m_per_min += change
 
-    follower_factor = 1.0 + settings.CHAIN_RIGHT_FOLLOWER_ERROR_PCT / 100.0
+    follower_factor = 1.0 + (settings.CHAIN_RIGHT_FOLLOWER_ERROR_PCT - follower_slip_pct) / 100.0
     state.chain_right_m_per_min = state.chain_left_m_per_min * follower_factor
 
     mean_speed = (state.chain_left_m_per_min + state.chain_right_m_per_min) / 2.0

@@ -9,22 +9,20 @@ Each test brings the machine into STARTING or RUNNING, forces one twin input
 (e-stop, door), and checks how the PLC reacts.
 """
 
-import os
-import shutil
-import subprocess
 import threading
 import time
-from pathlib import Path
 
 import pytest
 
 import settings
+from plc import stack as docker_stack
 from plc.link import PlantLink
 
 pytestmark = pytest.mark.plc
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent
-DOCKER_FALLBACK = r"C:\Program Files\Docker\Docker\resources\bin\docker.exe"
+# The interlock tests check limits and timers, not control quality: the twin
+# runs 10 times faster than real time to keep them short.
+TEST_SPEED_FACTOR = 10
 
 STOPPED, STARTING, IDLE, RUNNING, STOPPING, FAULT, HELD = 2, 3, 4, 6, 7, 9, 11
 
@@ -40,21 +38,8 @@ WARNING_A = RATED_A * settings.FAN_CURRENT_WARNING_PCT / 100      # 31.35 A
 TRIP_A = RATED_A * settings.FAN_CURRENT_TRIP_PCT / 100            # 35.63 A
 
 
-def docker_command():
-    found = shutil.which("docker")
-    if found:
-        return found
-    if os.path.exists(DOCKER_FALLBACK):
-        return DOCKER_FALLBACK
-    return None
-
-
 def compose(*args):
-    # Docker prints UTF-8 progress characters; the Windows default codec cannot read them.
-    env = dict(os.environ, TWIN_SPEED_FACTOR="10")
-    return subprocess.run([docker_command(), "compose", *args], cwd=PROJECT_DIR, env=env,
-                          capture_output=True, text=True, encoding="utf-8", errors="replace",
-                          timeout=600)
+    return docker_stack.compose(*args, speed_factor=TEST_SPEED_FACTOR)
 
 
 class StateLog:
@@ -89,23 +74,13 @@ class StateLog:
 
 @pytest.fixture(scope="module")
 def stack():
-    if docker_command() is None or compose("version").returncode != 0:
+    if docker_stack.docker_command() is None or compose("version").returncode != 0:
         pytest.skip("Docker is not available")
     result = compose("up", "-d", "--build", "--force-recreate")
     assert result.returncode == 0, result.stderr
 
-    link = PlantLink()
-    deadline = time.monotonic() + 60
-    while time.monotonic() < deadline:
-        try:
-            if link.connect():
-                status = link.plc_status()
-                if status["state"] == STOPPED and status["interlock_bits"] == 0:
-                    break
-        except Exception:
-            pass
-        time.sleep(1)
-    else:
+    link = docker_stack.wait_until_ready(60)
+    if link is None:
         pytest.fail("PLC did not come up with a healthy link to the twin")
 
     log = StateLog()

@@ -39,10 +39,19 @@ def fan_load_torque_pct(speed_pct, density_ratio):
 def bearing_friction_torque_pct(bearing_wear_pct):
     """Bearing friction torque in % of rated torque.
 
-    Input: bearing_wear_pct, 0 for a new bearing. Not used in Stage 1 (always 0);
-    a worn bearing adds friction, which means more current and more heat.
+    Input: bearing_wear_pct: 0 = new, 100 = end of life, 100 to 200 = seizing,
+    200 = seized (see the bearing wear fault in twin/faults.py).
+    A worn bearing adds friction, which means more current and more heat.
+    Friction grows slowly at first and faster near the end of life; once the
+    bearing seizes, friction shoots up within seconds.
     """
-    return settings.BEARING_FRICTION_NEW_PCT + 0.05 * bearing_wear_pct
+    wear = max(0.0, bearing_wear_pct)
+    worn_extra_pct = settings.BEARING_FRICTION_WORN_EXTRA_PCT
+    if wear <= 100.0:
+        return settings.BEARING_FRICTION_NEW_PCT + worn_extra_pct * (wear / 100.0) ** 2
+    seized_fraction = min(1.0, (wear - 100.0) / 100.0)
+    end_of_life_pct = settings.BEARING_FRICTION_NEW_PCT + worn_extra_pct
+    return end_of_life_pct + (settings.BEARING_FRICTION_SEIZED_PCT - end_of_life_pct) * seized_fraction
 
 
 def motor_current_a(total_torque_pct):
@@ -64,7 +73,8 @@ def step_fan(state, commands, zone_temp_c, dt_s, drive_enabled=True):
 
     Inputs: state (MachineState, changed in place), commands (Commands),
     zone_temp_c (true air temperature the fan moves), dt_s (time step in s),
-    drive_enabled (False when the safety relay has cut the drive).
+    drive_enabled (False when the safety relay has cut the drive, or when the
+    VFD has no supply because its line contactor has dropped out).
     """
     rated_freq = settings.FAN_MOTOR_RATED_FREQ_HZ
 
@@ -73,7 +83,8 @@ def step_fan(state, commands, zone_temp_c, dt_s, drive_enabled=True):
         return
 
     # Drive enabled but its output is off while the wheel still turns (after an
-    # e-stop and safety reset): without a run command the wheel keeps coasting.
+    # e-stop and safety reset, or when the supply comes back after a contactor
+    # drop-out): without a run command the wheel keeps coasting.
     # With a run command the VFD catches the turning wheel at its present speed
     # ("flying restart") instead of starting from 0 Hz.
     if state.vfd_freq_hz == 0.0 and state.fan_speed_rpm > 0.0:

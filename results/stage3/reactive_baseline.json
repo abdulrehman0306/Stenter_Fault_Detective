@@ -1,0 +1,198 @@
+{
+  "sticky_damper": {
+    "fault": "sticky_damper",
+    "severity": 1.0,
+    "true_cause": "exhaust damper linkage sticking",
+    "warm_start": true,
+    "start_s": 7.4,
+    "fault_start_s": 53.7,
+    "tripped": true,
+    "trip_s": 271.6,
+    "trip_code": 6,
+    "plc_trip_cause": "damper not following",
+    "state_before_trip": "RUNNING",
+    "minutes_from_start_to_trip": 4.4,
+    "minutes_from_fault_start_to_trip": 3.6,
+    "plc_warning_before_trip": false,
+    "events": [
+      [
+        7.4,
+        "operator presses start (warm start)"
+      ],
+      [
+        53.7,
+        "simulated fault starts: sticky_damper"
+      ],
+      [
+        271.6,
+        "PLC trips: damper not following"
+      ]
+    ]
+  },
+  "thermocouple_failure": {
+    "fault": "thermocouple_failure",
+    "severity": 1.0,
+    "true_cause": "bad contact in the hot junction of thermocouple T3",
+    "warm_start": false,
+    "start_s": 6.7,
+    "fault_start_s": 6.4,
+    "tripped": true,
+    "trip_s": 1065.1,
+    "trip_code": 4,
+    "plc_trip_cause": "over-temperature",
+    "state_before_trip": "STARTING",
+    "minutes_from_start_to_trip": 17.6,
+    "minutes_from_fault_start_to_trip": 17.6,
+    "plc_warning_before_trip": false,
+    "events": [
+      [
+        6.4,
+        "simulated fault present from power on: thermocouple_failure"
+      ],
+      [
+        6.7,
+        "operator presses start (cold machine)"
+      ],
+      [
+        1065.1,
+        "PLC trips: over-temperature"
+      ]
+    ]
+  },
+  "thermocouple_drift": {
+    "fault": "thermocouple_drift",
+    "severity": 1.0,
+    "true_cause": "thermocouple T3 reads too high (drift)",
+    "warm_start": true,
+    "start_s": 6.8,
+    "fault_start_s": 301.6,
+    "tripped": true,
+    "trip_s": 1592.6,
+    "trip_code": 4,
+    "plc_trip_cause": "over-temperature",
+    "state_before_trip": "RUNNING",
+    "minutes_from_start_to_trip": 26.4,
+    "minutes_from_fault_start_to_trip": 21.5,
+    "plc_warning_before_trip": false,
+    "events": [
+      [
+        6.8,
+        "operator presses start (warm start)"
+      ],
+      [
+        181.4,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        301.6,
+        "simulated fault starts: thermocouple_drift"
+      ],
+      [
+        1592.6,
+        "PLC trips: over-temperature"
+      ]
+    ]
+  },
+  "bearing_wear": {
+    "fault": "bearing_wear",
+    "severity": 1.0,
+    "true_cause": "fan motor bearing worn, then seized",
+    "warm_start": true,
+    "start_s": 7.3,
+    "fault_start_s": 301.7,
+    "tripped": true,
+    "trip_s": 1816.8,
+    "trip_code": 3,
+    "plc_trip_cause": "fan overcurrent",
+    "state_before_trip": "RUNNING",
+    "minutes_from_start_to_trip": 30.2,
+    "minutes_from_fault_start_to_trip": 25.3,
+    "plc_warning_before_trip": true,
+    "events": [
+      [
+        7.3,
+        "operator presses start (warm start)"
+      ],
+      [
+        181.4,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        301.7,
+        "simulated fault starts: bearing_wear"
+      ],
+      [
+        1816.8,
+        "PLC trips: fan overcurrent"
+      ]
+    ]
+  },
+  "contactor_chatter": {
+    "fault": "contactor_chatter",
+    "severity": 1.0,
+    "true_cause": "line contactor of the fan VFD chattering",
+    "warm_start": true,
+    "start_s": 9.0,
+    "fault_start_s": 301.9,
+    "tripped": true,
+    "trip_s": 941.6,
+    "trip_code": 8,
+    "plc_trip_cause": "fan run feedback lost",
+    "state_before_trip": "RUNNING",
+    "minutes_from_start_to_trip": 15.5,
+    "minutes_from_fault_start_to_trip": 10.7,
+    "plc_warning_before_trip": false,
+    "events": [
+      [
+        9.0,
+        "operator presses start (warm start)"
+      ],
+      [
+        181.5,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        301.9,
+        "simulated fault starts: contactor_chatter"
+      ],
+      [
+        941.6,
+        "PLC trips: fan run feedback lost"
+      ]
+    ]
+  },
+  "chain_desync": {
+    "fault": "chain_desync",
+    "severity": 1.0,
+    "true_cause": "follower chain drive slipping behind the master",
+    "warm_start": true,
+    "start_s": 10.1,
+    "fault_start_s": 301.5,
+    "tripped": true,
+    "trip_s": 950.7,
+    "trip_code": 5,
+    "plc_trip_cause": "chain speed mismatch",
+    "state_before_trip": "RUNNING",
+    "minutes_from_start_to_trip": 15.7,
+    "minutes_from_fault_start_to_trip": 10.8,
+    "plc_warning_before_trip": false,
+    "events": [
+      [
+        10.1,
+        "operator presses start (warm start)"
+      ],
+      [
+        181.5,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        301.5,
+        "simulated fault starts: chain_desync"
+      ],
+      [
+        950.7,
+        "PLC trips: chain speed mismatch"
+      ]
+    ]
+  }
+}

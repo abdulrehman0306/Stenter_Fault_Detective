@@ -113,15 +113,70 @@ After a trip the burner and chain stop at once. The fan runs on to cool the cham
 - **A one-shot reset can be lost.** OpenPLC sees the twin through a 100 ms poll. A reset pressed in the same instant as the safety reset was correctly refused, because the PLC still saw the relay as off. Operator, demo and tests now wait until the PLC shows no active interlock.
 - **The fan wheel must keep coasting after a safety reset.** A first version of the twin stopped the wheel at once when the drive got its power back. The twin now keeps coasting without a run command, and catches the turning wheel at its present speed when a run command comes (a "flying restart").
 
+## Stage 3: simulated faults and the reactive baseline
+
+The twin can now be given six faults. All of them are **simulated**. Each one has a start time (simulated seconds) and a severity from 0 to 1. At severity 1 the fault behaves as the values in [settings.py](settings.py) describe; at 0.5 it develops half as fast or is half as bad.
+
+| Fault | What happens in the twin | What severity scales |
+|---|---|---|
+| Thermocouple failure (the real fault) | A bad contact in the hot junction of T3. While cold, T3 reads correctly. Above 140 C at the sensor tip, its reading turns erratic, more so as it gets hotter. Higher still, the contact opens for a moment now and then, and the input card then reads 400 C, the top of its range (upscale burnout). The zone itself is not affected. | size of the erratic error and how often the contact opens |
+| Thermocouple drift | T3 reads too high, by 2 C more every minute. | drift rate |
+| Bearing wear | Friction in the fan motor bearing grows over 25 minutes, so current and winding temperature creep up. Then the bearing seizes within 20 s. | how fast it wears out |
+| Contactor chatter | The line contactor on the fan VFD's supply drops out for short moments, more often and for longer as the fault develops. Each drop-out is an undervoltage for the VFD: its output stops, the fan wheel coasts, the run feedback drops, and the VFD catches the turning wheel again when the power comes back (flying restart). | how fast it gets worse |
+| Sticky damper | The damper linkage sticks: the actuator does not move for errors smaller than 20 %, and moves at half speed otherwise. | stick band and slowdown |
+| Chain desync | The follower (right) chain drive slips behind the master, 0.5 % more every minute. | slip rate |
+
+A fault is switched on in two ways:
+
+- before the twin starts, in `INJECTED_FAULTS` in [settings.py](settings.py), for example `{"thermocouple_drift": (600.0, 1.0)}`;
+- while the twin runs, through its fault registers (Modbus holding registers 150 and up, four per fault: command, start time as two words, severity x 1000). From Python: `PlantLink().inject_fault("bearing_wear", start_s, 1.0)` and `remove_fault(...)`.
+
+The twin prints `SIMULATED FAULT injected` or `removed` when this happens, and an input register shows which faults are active. The PLC does not read that register: it only sees the sensors, as on a real machine.
+
+Faults draw their own random numbers. The healthy sensor noise is therefore the same with and without a fault, and a test can compare a faulty run with a healthy run value by value. Any difference is the fault.
+
+### The reactive baseline: what the PLC alone does
+
+Each fault was run once at severity 1 against the real OpenPLC program, in real time, with no Fault Detective. The faults that act in production were started 5 minutes after the operator pressed start, with the zone already hot. The thermocouple failure was present from power-on with a cold machine, as in the real story. The run was recorded until the PLC tripped.
+
+| Simulated fault (true cause) | PLC first-out trip | PLC state | Trip after fault start | PLC warning before the trip |
+|---|---|---|---|---|
+| Thermocouple failure: bad contact in the hot junction of T3 | over-temperature | STARTING | 17.6 min | no |
+| Thermocouple drift: T3 reads too high | over-temperature | RUNNING | 21.5 min | no |
+| Bearing wear: fan motor bearing worn, then seized | fan overcurrent | RUNNING | 25.3 min | yes, 2 s before the trip |
+| Contactor chatter: line contactor of the fan VFD | fan run feedback lost | RUNNING | 10.7 min | no |
+| Sticky damper: damper linkage sticking | damper not following | RUNNING | 3.6 min | no |
+| Chain desync: follower drive slipping | chain speed mismatch | RUNNING | 10.8 min | no |
+
+The PLC caught every fault, as it should: it protects the machine. But its alarm names the **symptom**, not the cause, and five of the six trips came with no warning at all.
+
+![Thermocouple failure, PLC only](results/stage3/reactive_thermocouple_failure.png)
+
+*The real fault, simulated, PLC only. The zone heats normally. Near the end of the heat-up T3 starts to jump about while T1 and T2 stay smooth; it first differed from them by more than 5 C about 3 minutes before the trip. Then the contact opened, T3 read 400 C, and the PLC tripped at once with "over-temperature" while the zone was at about 174 C. A technician reading that alarm would look for a burner or control problem.*
+
+What the other runs show:
+
+- **Thermocouple drift.** The PLC controls the average of the three thermocouples, so as T3 read higher it turned the burner down. When it tripped on "over-temperature", T1 and T2 read about 166 C: the real zone was about 14 C *below* its set point, not above it. Averaged over 10 s, T3 already differed from the other two by more than 3 C (the limit for healthy sensors) about 1.5 minutes after the drift began, some 20 minutes before the trip.
+- **Bearing wear.** The fan current rose slowly from 16.0 A to about 17.2 A, far below the 110 % warning (31.4 A). The only warning came when the bearing seized, 2 s before the overcurrent trip. The winding temperature in this run rises mainly because the motor was started from cold; the wear adds to that rise, but no PLC interlock watches the winding.
+- **Contactor chatter.** 25 drop-outs of the fan run feedback, from 0.2 s to about 2 s long, came and went before one lasted long enough to trip. The fan speed dipped each time and the VFD caught the wheel again. The PLC only sees the feedback missing for 2 s, so it named "fan run feedback lost"; the contactor is not on any alarm.
+- **Sticky damper.** The damper did not move from 25 % to the production position of 40 %. The PLC tripped 90 s after it commanded 40 %, as designed.
+- **Chain desync.** The gap between the two chains grew steadily. Its 10 s average reached half the trip limit about 5 minutes after the fault began, and the PLC tripped after about 11 minutes.
+
+The plots for every fault are in [results/stage3](results/stage3). This is the reference for the later stages: the Fault Detective has to name the cause, and do it before these trips.
+
 ## How to run
 
 ```
 pip install -r requirements.txt
 python -m twin.run_healthy                      # Stage 1: the twin on its own
 docker compose up -d --build                    # Stage 2: twin + OpenPLC
+python -m plc.reactive_baseline                 # Stage 3: every fault, PLC only, real time
+python -m plc.reactive_baseline sticky_damper   # Stage 3: one fault
 python -m pytest -m "not plc"                   # quick tests, no Docker
 python -m pytest                                # all tests, starts Docker itself
 ```
+
+The reactive baseline starts a fresh stack for each fault and runs it in real time, because a faster clock changes the PLC's control loop (see Stage 2). A full run of all six faults takes a long time; `--plot-only` redraws the plots from the saved tables.
 
 The OpenPLC web page is at http://localhost:8080 (OpenPLC's default login). For tests and demos the twin can run faster than real time: `TWIN_SPEED_FACTOR=10`. The PLC's own timers always run in real time.
 
@@ -134,6 +189,7 @@ twin/heating_zone.py      burner, zone temperature, damper, thermocouples
 twin/conveyor.py          left and right chain
 twin/safety_relay.py      hardwired e-stop circuit
 twin/machine.py           the whole section: state, commands, sensors with noise
+twin/faults.py            the six simulated faults
 twin/field_io.py          Modbus register map of the twin
 twin/field_server.py      the twin as a Modbus TCP field device
 twin/stage1_sequence.py   stand-in start and stop sequence (Stage 1 only)
@@ -142,6 +198,8 @@ plc/program/stenter.st    the PLC program (Structured Text)
 plc/Dockerfile            OpenPLC Runtime with the program compiled in
 plc/configure_openplc.py  registers the program and the twin as slave device
 plc/link.py               talks to the PLC and the twin from outside (tests, demo)
+plc/stack.py              starts and stops the Docker stack from Python
 plc/demo_stage2.py        normal day and emergency stop demo
+plc/reactive_baseline.py  runs each fault with the PLC alone and records the trip
 tests/                    pytest checks
 ```

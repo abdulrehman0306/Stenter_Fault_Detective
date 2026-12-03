@@ -44,9 +44,13 @@ INPUT_REGISTERS = [
     ("damper_pos_pct", 10),            # %IW110
     ("heartbeat", 1),                  # %IW111  counts up on every update; the PLC checks it moves
 ]
-# Two more input registers that the PLC does not poll: the twin's simulated
-# time in tenths of a second (32 bit, high word first), for logging and tests.
+# More input registers that the PLC does not poll, for logging and tests only:
+# the twin's simulated time in tenths of a second (32 bit, high word first),
+# and which injected faults are active (bit i = FAULT_NAMES[i] in twin/faults.py).
+# The Fault Detective must never read these: they are the answer key.
 SIM_TIME_REGISTER = len(INPUT_REGISTERS)
+SIM_ACTIVE_FAULTS_REGISTER = SIM_TIME_REGISTER + 2
+INPUT_REGISTER_COUNT = SIM_ACTIVE_FAULTS_REGISTER + 1
 
 # Holding registers 0..3 (function code 16): written by the PLC <- %QW100 ...
 COMMAND_REGISTERS = [
@@ -65,7 +69,18 @@ SIM_SAFETY_RESET = 102         # write 1 = press the blue safety reset button on
 SIM_SET_ZONE_TEMP = 103        # write C x 10 = set the zone to this temperature once (warm start for tests)
 SIM_FORCE_VALUE_BASE = 110     # 110 + i: forced raw value for input register i
 SIM_FORCE_ON_BASE = 130        # 130 + i: 1 = force input register i to that value
-HOLDING_REGISTER_COUNT = 150
+
+# Fault injection (simulated faults), 4 registers per fault, fault i at 150 + 4 i
+# in the order of FAULT_NAMES in twin/faults.py:
+#   +0 command: write 1 = inject with the values below, 2 = remove (the twin
+#      clears it back to 0 once done)
+#   +1, +2 start time in simulated seconds, 32 bit, high word first
+#   +3 severity x 1000 (0..1000)
+SIM_FAULT_BASE = 150
+SIM_FAULT_REGISTERS_PER_FAULT = 4
+SIM_FAULT_INJECT = 1
+SIM_FAULT_REMOVE = 2
+HOLDING_REGISTER_COUNT = SIM_FAULT_BASE + 6 * SIM_FAULT_REGISTERS_PER_FAULT
 
 
 def to_register(value, scale):
