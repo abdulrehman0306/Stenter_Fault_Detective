@@ -52,15 +52,76 @@ Every sensor has measurement noise, and every run uses a fixed random seed, so t
 
 ![Fan start on the VFD ramp](results/stage1/fan_start.png)
 
+## Stage 2: the PLC and the Modbus link
+
+```
+ Machine twin (Python)  <-- Modbus TCP, polled every 100 ms -->  OpenPLC Runtime (Docker)
+ field device                                                    Structured Text program
+ sensors, actuators,                                             states, interlocks,
+ hardwired safety relay                                          zone temperature PI
+```
+
+The twin now runs as a Modbus TCP field device, like a remote I/O station. OpenPLC polls it as a "slave device" and runs the program in [plc/program/stenter.st](plc/program/stenter.st) every 50 ms. The PLC owns the machine states, all interlocks and the zone temperature controller (PI with output limits and anti-windup). The twin only models the machine.
+
+The emergency stop is hardwired in the twin: a latching safety relay cuts the fan drive and the burner's gas valve directly, independent of the PLC, and only a manual safety reset brings it back. The PLC reads the e-stop and the relay status for its states.
+
+### How OpenPLC maps Modbus registers to PLC addresses
+
+OpenPLC polls the twin and copies its registers into fixed PLC addresses, starting at 100 for slave devices:
+
+| Twin register (Modbus) | PLC address | Used for |
+|---|---|---|
+| Discrete inputs 0-3 | `%IX100.0` - `%IX100.3` | fan running, door closed, e-stop released, safety relay ok |
+| Coils 0-2 | `%QX100.0` - `%QX100.2` | fan run, burner enable, chain run |
+| Input registers 0-11 | `%IW100` - `%IW111` | speeds, current, temperatures (x 10 or x 100), heartbeat |
+| Holding registers 0-3 | `%QW100` - `%QW103` | fan speed, burner firing, chain speed, damper command |
+
+OpenPLC's own Modbus server (for the HMI and the tests) gives access to `%MW0..` at holding register 1024 and up: operator commands (start, stop, reset, hold) and status (state, first-out trip code, warnings).
+
+### Machine states and interlocks
+
+States follow the ideas of ISA-88 / PackML (not certified): STOPPED, IDLE, STARTING, RUNNING, HELD, STOPPING, FAULT.
+
+| Interlock | Trips when | Protects |
+|---|---|---|
+| Emergency stop | e-stop pressed or safety relay off | people |
+| Door open | chamber door open | a person inside the chamber |
+| Fan current | above 110 % of rated for 2 s: warning only; above 125 % for 1 s: trip | motor winding |
+| Over-temperature | any one thermocouple above 210 C | fabric and chamber |
+| Chain mismatch | left and right chain differ by more than 1.5 m/min for 3 s | fabric, chain |
+| Damper | more than 10 % from its command for 90 s | drying, energy |
+| Fan not at speed, fan feedback lost | fan does not reach speed in 60 s, or run feedback missing for 2 s | burner without air flow |
+| Field I/O comms lost | twin heartbeat not changing for 2 s | running blind |
+
+After a trip the burner and chain stop at once. The fan runs on to cool the chamber, unless the fan, a person or the e-stop is the reason for the trip.
+
+### A normal day and an emergency stop, run by the PLC
+
+![The PLC runs the twin through start, production and stop](results/stage2/plc_normal_day.png)
+
+*The real OpenPLC program runs the twin in real time (simulated machine). The PLC heats the zone, waits one minute at temperature, starts the chain, and after the stop lets the fan run on until the zone is below 80 C. In production the PLC's PI held the zone at 178.4 C on average (177.4 to 179.5 C).*
+
+![Emergency stop while running](results/stage2/plc_emergency_stop.png)
+
+*E-stop while running. The hardwired safety relay cuts the fan drive and the burner at once, the heavy fan wheel coasts down (about 2 minutes to below 50 rpm), and the PLC goes to FAULT with the first-out cause "emergency stop". Pulling the e-stop out again is not enough: the PLC refuses its reset until the safety relay has been reset by hand and the fan stands still.*
+
+### What live testing revealed
+
+- **A faster simulated clock changes the control loop.** Running the twin 10 times faster than real time left the zone about 4 C below its set point, because the PLC's PI integrates on its own real-time clock while the heat moved 10 times faster. The interlock tests still use the faster clock (they check limits, not control quality); the demo above runs in real time.
+- **A one-shot reset can be lost.** OpenPLC sees the twin through a 100 ms poll. A reset pressed in the same instant as the safety reset was correctly refused, because the PLC still saw the relay as off. Operator, demo and tests now wait until the PLC shows no active interlock.
+- **The fan wheel must keep coasting after a safety reset.** A first version of the twin stopped the wheel at once when the drive got its power back. The twin now keeps coasting without a run command, and catches the turning wheel at its present speed when a run command comes (a "flying restart").
+
 ## How to run
 
 ```
 pip install -r requirements.txt
-python -m twin.run_healthy
-python -m pytest
+python -m twin.run_healthy                      # Stage 1: the twin on its own
+docker compose up -d --build                    # Stage 2: twin + OpenPLC
+python -m pytest -m "not plc"                   # quick tests, no Docker
+python -m pytest                                # all tests, starts Docker itself
 ```
 
-The run writes a table and the plots to `results/stage1/`.
+The OpenPLC web page is at http://localhost:8080 (OpenPLC's default login). For tests and demos the twin can run faster than real time: `TWIN_SPEED_FACTOR=10`. The PLC's own timers always run in real time.
 
 ## Project layout
 
@@ -69,9 +130,16 @@ settings.py               all machine values in one place
 twin/fan.py               circulation fan and motor
 twin/heating_zone.py      burner, zone temperature, damper, thermocouples
 twin/conveyor.py          left and right chain
+twin/safety_relay.py      hardwired e-stop circuit
 twin/machine.py           the whole section: state, commands, sensors with noise
-twin/stage1_sequence.py   stand-in start and stop sequence (the PLC takes over in Stage 2)
+twin/field_io.py          Modbus register map of the twin
+twin/field_server.py      the twin as a Modbus TCP field device
+twin/stage1_sequence.py   stand-in start and stop sequence (Stage 1 only)
 twin/run_healthy.py       runs a healthy day and writes the results
-twin/plots.py             plots
+plc/program/stenter.st    the PLC program (Structured Text)
+plc/Dockerfile            OpenPLC Runtime with the program compiled in
+plc/configure_openplc.py  registers the program and the twin as slave device
+plc/link.py               talks to the PLC and the twin from outside (tests, demo)
+plc/demo_stage2.py        normal day and emergency stop demo
 tests/                    pytest checks
 ```

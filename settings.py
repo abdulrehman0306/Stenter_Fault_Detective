@@ -130,6 +130,36 @@ RUN_COOLDOWN_DAMPER_PCT = 100.0         # open the damper to cool down faster
 RUN_FAN_STOP_BELOW_C = 80.0             # fan runs on until the zone is cool enough
 RUN_DURATION_S = 100 * 60.0
 
-# Zone temperature controller (PI) used by the stand-in sequence
+# Zone temperature controller (PI). Stage 1 used it in the stand-in sequence;
+# from Stage 2 on the same values are in the PLC program (plc/program/stenter.st),
+# and a test checks that both agree.
 ZONE_PI_GAIN_PCT_PER_K = 4.0
 ZONE_PI_INTEGRAL_TIME_S = 300.0
+
+# ---------------------------------------------------------------------------
+# Stage 2: PLC limits and timings. The PLC program holds its own copy of each
+# value (a PLC does not read Python files); a test checks that they agree.
+# ---------------------------------------------------------------------------
+FAN_CURRENT_WARNING_DELAY_S = 2.0     # current above 110 % this long -> warning
+FAN_CURRENT_TRIP_DELAY_S = 1.0        # current above 125 % this long -> trip
+CHAIN_MISMATCH_TRIP_M_PER_MIN = 1.5   # left and right chain differ by more than this ...
+CHAIN_MISMATCH_TRIP_DELAY_S = 3.0     # ... for this long -> trip
+DAMPER_ERROR_TRIP_PCT = 10.0          # damper further than this from its command ...
+DAMPER_ERROR_TRIP_DELAY_S = 90.0      # ... for this long (longer than a full stroke) -> trip
+FAN_AT_SPEED_PCT_OF_CMD = 95.0        # fan counts as "at speed" above this
+FAN_SPEED_TIMEOUT_S = 60.0            # fan must reach speed within this time
+FAN_FEEDBACK_LOST_DELAY_S = 2.0       # run command on but no run feedback this long -> trip
+FIELD_COMMS_TIMEOUT_S = 2.0           # twin heartbeat not changing this long -> trip
+
+# ---------------------------------------------------------------------------
+# Stage 2: twin as a Modbus TCP field device
+# ---------------------------------------------------------------------------
+TWIN_MODBUS_PORT = 5020
+TWIN_MODBUS_DEVICE_ID = 1
+TWIN_UPDATE_INTERVAL_S = 0.05         # real seconds between register updates
+# Simulated seconds per real second. 1 = real time. Tests and demos use more,
+# so a 19 minute heat-up does not take 19 real minutes. The PLC's own timers
+# always run in real time.
+TWIN_DEFAULT_SPEED_FACTOR = 1.0
+
+PLC_MODBUS_PORT = 502                 # OpenPLC's own Modbus TCP server inside its container

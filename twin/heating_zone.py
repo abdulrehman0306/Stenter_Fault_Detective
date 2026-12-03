@@ -14,13 +14,13 @@ import settings
 from twin.fan import fan_air_power_kw
 
 
-def step_burner(state, commands, dt_s):
+def step_burner(state, commands, dt_s, gas_valve_powered=True):
     """Burner firing follows the command with the valve and flame lag.
 
-    When the burner is not enabled the safety gas valve closes at once,
-    so the firing goes straight to zero.
+    When the burner is not enabled, or the safety relay has cut the power to the
+    gas safety valve, the valve closes at once and the firing goes straight to zero.
     """
-    if commands.burner_enable:
+    if commands.burner_enable and gas_valve_powered:
         firing_cmd_pct = max(0.0, min(100.0, commands.burner_firing_cmd_pct))
         state.burner_firing_pct += ((firing_cmd_pct - state.burner_firing_pct)
                                     * dt_s / settings.BURNER_TIME_CONSTANT_S)

@@ -1,0 +1,513 @@
+(* ===========================================================================
+   Stenter dryer section - PLC program (IEC 61131-3 Structured Text, OpenPLC)
+
+   The PLC is in charge of the machine. It owns the machine states, every
+   interlock and the zone temperature controller. The machine itself is a
+   simulated twin, polled over Modbus TCP like a remote I/O station.
+
+   Machine states follow the ideas of ISA-88 / PackML (not certified):
+     2 STOPPED   machine off
+     4 IDLE      reset done, ready to start
+     3 STARTING  fan up to speed, burner heats the zone, wait at temperature
+     6 RUNNING   production: chain runs, temperature controlled
+    11 HELD      chain paused, zone kept at temperature
+     7 STOPPING  burner off, fan runs on with the damper open until cool
+     9 FAULT     an interlock has tripped
+   (The numbers are the PackML state numbers.)
+
+   Addresses:
+     %IX100.x, %IW100..  inputs from the twin   (OpenPLC slave device poll)
+     %QX100.x, %QW100..  outputs to the twin
+     %MW0..              operator commands and status (OpenPLC Modbus server,
+                         holding register 1024 + n)
+   =========================================================================== *)
+
+
+(* ---------------------------------------------------------------------------
+   PI temperature controller with output limits and anti-windup.
+   --------------------------------------------------------------------------- *)
+FUNCTION_BLOCK ZoneTempPI
+  VAR_INPUT
+    enable : BOOL;
+    setpoint_c : REAL;
+    measured_c : REAL;
+    gain_pct_per_k : REAL;
+    integral_time_s : REAL;
+    cycle_time_s : REAL;
+    out_min_pct : REAL;
+    out_max_pct : REAL;
+  END_VAR
+  VAR_OUTPUT
+    output_pct : REAL;
+  END_VAR
+  VAR
+    integral_pct : REAL;
+    error_k : REAL;
+    unlimited_pct : REAL;
+    output_at_limit : BOOL;
+  END_VAR
+
+  IF NOT enable THEN
+    (* Burner off: start from zero next time, no stored integral. *)
+    integral_pct := 0.0;
+    output_pct := 0.0;
+  ELSE
+    error_k := setpoint_c - measured_c;
+    unlimited_pct := gain_pct_per_k * error_k + integral_pct;
+
+    (* Anti-windup: only integrate while the output is not stuck at a limit
+       in the direction the error pushes. Otherwise the integral would grow
+       during the long heat-up at 100 % and the zone would overshoot. *)
+    output_at_limit := (unlimited_pct >= out_max_pct AND error_k > 0.0)
+                       OR (unlimited_pct <= out_min_pct AND error_k < 0.0);
+    IF NOT output_at_limit THEN
+      integral_pct := integral_pct + gain_pct_per_k * error_k * cycle_time_s / integral_time_s;
+      integral_pct := LIMIT(out_min_pct, integral_pct, out_max_pct);
+    END_IF;
+
+    output_pct := LIMIT(out_min_pct, unlimited_pct, out_max_pct);
+  END_IF;
+END_FUNCTION_BLOCK
+
+
+(* ---------------------------------------------------------------------------
+   Main program of the dryer section.
+   --------------------------------------------------------------------------- *)
+PROGRAM StenterSection
+  VAR
+    (* ----- Inputs from the twin (scaled integers, see twin/field_io.py) ----- *)
+    fan_running_fb AT %IX100.0 : BOOL;
+    door_closed AT %IX100.1 : BOOL;
+    estop_released AT %IX100.2 : BOOL;
+    safety_relay_ok AT %IX100.3 : BOOL;
+
+    fan_speed_raw AT %IW100 : INT;       (* rpm *)
+    fan_current_raw AT %IW101 : INT;     (* A x 100 *)
+    winding_temp_raw AT %IW102 : INT;    (* C x 10 *)
+    zone_t1_raw AT %IW103 : INT;         (* C x 10 *)
+    zone_t2_raw AT %IW104 : INT;         (* C x 10 *)
+    zone_t3_raw AT %IW105 : INT;         (* C x 10 *)
+    burner_firing_raw AT %IW106 : INT;   (* % x 10 *)
+    chain_left_raw AT %IW107 : INT;      (* m/min x 100 *)
+    chain_right_raw AT %IW108 : INT;     (* m/min x 100 *)
+    chain_tension_raw AT %IW109 : INT;   (* kN x 100 *)
+    damper_pos_raw AT %IW110 : INT;      (* % x 10 *)
+    heartbeat_raw AT %IW111 : INT;       (* counts up while the twin is alive *)
+
+    (* ----- Outputs to the twin ----- *)
+    fan_run_cmd AT %QX100.0 : BOOL;
+    burner_enable AT %QX100.1 : BOOL;
+    chain_run_cmd AT %QX100.2 : BOOL;
+    fan_speed_cmd_raw AT %QW100 : INT;     (* % x 10 *)
+    burner_firing_cmd_raw AT %QW101 : INT; (* % x 10 *)
+    chain_speed_cmd_raw AT %QW102 : INT;   (* m/min x 100 *)
+    damper_cmd_raw AT %QW103 : INT;        (* % x 10 *)
+
+    (* ----- Operator commands (HMI writes 1, the PLC clears it) ----- *)
+    cmd_start AT %MW0 : INT;
+    cmd_stop AT %MW1 : INT;
+    cmd_reset AT %MW2 : INT;
+    cmd_hold AT %MW3 : INT;
+    zone_setpoint_raw AT %MW5 : INT;       (* C x 10, 0 = use the default *)
+    chain_speed_sp_raw AT %MW6 : INT;      (* m/min x 100, 0 = use the default *)
+
+    (* ----- Status for HMI, gateway and tests ----- *)
+    machine_state AT %MW10 : INT;
+    trip_code AT %MW11 : INT;              (* first interlock that tripped, 0 = none *)
+    warning_bits AT %MW12 : INT;           (* bit 0: fan current above 110 % *)
+    zone_temp_x10 AT %MW13 : INT;          (* controlled zone temperature, C x 10 *)
+    burner_output_x10 AT %MW14 : INT;      (* PI output, % x 10 *)
+    interlock_bits AT %MW16 : INT;         (* every interlock condition active now, one bit each *)
+  END_VAR
+
+  (* Internal variables (not located, the compiler wants them in their own block) *)
+  VAR
+    (* ----- Scaled values ----- *)
+    fan_speed_rpm : REAL;
+    fan_current_a : REAL;
+    zone_t1_c : REAL;
+    zone_t2_c : REAL;
+    zone_t3_c : REAL;
+    zone_temp_c : REAL;
+    hottest_tc_c : REAL;
+    chain_left_m_per_min : REAL;
+    chain_right_m_per_min : REAL;
+    damper_pos_pct : REAL;
+    zone_setpoint_c : REAL;
+    chain_speed_sp_m_per_min : REAL;
+
+    (* ----- Commands decided by the state logic ----- *)
+    fan_wanted : BOOL;
+    burner_wanted : BOOL;
+    chain_wanted : BOOL;
+    damper_target_pct : REAL;
+    fan_speed_cmd_pct : REAL;
+    fan_at_speed : BOOL;
+    burner_cmd_pct : REAL;
+
+    (* ----- Interlock conditions ----- *)
+    estop_active : BOOL;
+    door_open : BOOL;
+    fan_overcurrent_trip : BOOL;
+    overtemp_trip : BOOL;
+    chain_mismatch_trip : BOOL;
+    damper_fault_trip : BOOL;
+    fan_not_at_speed_trip : BOOL;
+    fan_feedback_lost_trip : BOOL;
+    comms_lost : BOOL;
+    first_trip_now : INT;
+    fan_stop_on_trip : BOOL;
+
+    (* ----- Requests from the operator commands ----- *)
+    start_request : BOOL;
+    stop_request : BOOL;
+    reset_request : BOOL;
+    hold_request : BOOL;
+
+    last_heartbeat : INT;
+    initialised : BOOL;
+
+    (* ----- Timers ----- *)
+    current_warning_timer : TON;
+    current_trip_timer : TON;
+    chain_mismatch_timer : TON;
+    damper_error_timer : TON;
+    fan_speed_timer : TON;
+    fan_feedback_timer : TON;
+    comms_timer : TON;
+    at_temp_timer : TON;
+
+    zone_pi : ZoneTempPI;
+  END_VAR
+
+  VAR CONSTANT
+    (* Machine states (PackML numbers) *)
+    STATE_STOPPED : INT := 2;
+    STATE_STARTING : INT := 3;
+    STATE_IDLE : INT := 4;
+    STATE_RUNNING : INT := 6;
+    STATE_STOPPING : INT := 7;
+    STATE_FAULT : INT := 9;
+    STATE_HELD : INT := 11;
+
+    (* Trip codes (first-out) *)
+    TRIP_ESTOP : INT := 1;
+    TRIP_DOOR_OPEN : INT := 2;
+    TRIP_FAN_OVERCURRENT : INT := 3;
+    TRIP_OVERTEMP : INT := 4;
+    TRIP_CHAIN_MISMATCH : INT := 5;
+    TRIP_DAMPER_NOT_FOLLOWING : INT := 6;
+    TRIP_FAN_NOT_AT_SPEED : INT := 7;
+    TRIP_FAN_FEEDBACK_LOST : INT := 8;
+    TRIP_FIELD_COMMS_LOST : INT := 10;
+
+    (* Limits and timings (same values as settings.py, checked by a test) *)
+    FAN_RATED_CURRENT_A : REAL := 28.5;
+    FAN_CURRENT_WARNING_PCT : REAL := 110.0;
+    FAN_CURRENT_TRIP_PCT : REAL := 125.0;
+    FAN_CURRENT_WARNING_DELAY : TIME := T#2s;
+    FAN_CURRENT_TRIP_DELAY : TIME := T#1s;
+    FAN_OPERATING_SPEED_PCT : REAL := 90.0;
+    FAN_SYNC_SPEED_RPM : REAL := 1500.0;
+    FAN_AT_SPEED_PCT_OF_CMD : REAL := 95.0;
+    FAN_SPEED_TIMEOUT : TIME := T#60s;
+    FAN_FEEDBACK_LOST_DELAY : TIME := T#2s;
+    ZONE_SETPOINT_DEFAULT_C : REAL := 180.0;
+    ZONE_OVERTEMP_TRIP_C : REAL := 210.0;
+    ZONE_AT_TEMP_BAND_C : REAL := 5.0;
+    ZONE_AT_TEMP_HOLD : TIME := T#60s;
+    FAN_STOP_BELOW_C : REAL := 80.0;
+    CHAIN_SPEED_DEFAULT_M_PER_MIN : REAL := 30.0;
+    CHAIN_MISMATCH_TRIP_M_PER_MIN : REAL := 1.5;
+    CHAIN_MISMATCH_TRIP_DELAY : TIME := T#3s;
+    DAMPER_HEATUP_PCT : REAL := 25.0;
+    DAMPER_PRODUCTION_PCT : REAL := 40.0;
+    DAMPER_COOLDOWN_PCT : REAL := 100.0;
+    DAMPER_ERROR_TRIP_PCT : REAL := 10.0;
+    DAMPER_ERROR_TRIP_DELAY : TIME := T#90s;
+    FIELD_COMMS_TIMEOUT : TIME := T#2s;
+    FAN_STOPPED_RPM : REAL := 50.0;
+
+    (* Zone temperature controller *)
+    ZONE_PI_GAIN_PCT_PER_K : REAL := 4.0;
+    ZONE_PI_INTEGRAL_TIME_S : REAL := 300.0;
+    CYCLE_TIME_S : REAL := 0.05;          (* must match the task interval below *)
+  END_VAR
+
+
+  (* ===== 0. First scan after power-up: machine is stopped ===== *)
+  IF NOT initialised THEN
+    machine_state := STATE_STOPPED;
+    trip_code := 0;
+    initialised := TRUE;
+  END_IF;
+
+
+  (* ===== 1. Scale the raw inputs into engineering units ===== *)
+  fan_speed_rpm := INT_TO_REAL(fan_speed_raw);
+  fan_current_a := INT_TO_REAL(fan_current_raw) / 100.0;
+  zone_t1_c := INT_TO_REAL(zone_t1_raw) / 10.0;
+  zone_t2_c := INT_TO_REAL(zone_t2_raw) / 10.0;
+  zone_t3_c := INT_TO_REAL(zone_t3_raw) / 10.0;
+  chain_left_m_per_min := INT_TO_REAL(chain_left_raw) / 100.0;
+  chain_right_m_per_min := INT_TO_REAL(chain_right_raw) / 100.0;
+  damper_pos_pct := INT_TO_REAL(damper_pos_raw) / 10.0;
+
+  (* The controller uses the average of the three thermocouples. The
+     over-temperature trip uses the hottest one: any single thermocouple
+     above the limit trips the machine. *)
+  zone_temp_c := (zone_t1_c + zone_t2_c + zone_t3_c) / 3.0;
+  hottest_tc_c := MAX(zone_t1_c, MAX(zone_t2_c, zone_t3_c));
+
+  (* Set points from the HMI, or the defaults when nothing was written *)
+  IF zone_setpoint_raw > 0 THEN
+    zone_setpoint_c := INT_TO_REAL(zone_setpoint_raw) / 10.0;
+  ELSE
+    zone_setpoint_c := ZONE_SETPOINT_DEFAULT_C;
+  END_IF;
+  IF chain_speed_sp_raw > 0 THEN
+    chain_speed_sp_m_per_min := INT_TO_REAL(chain_speed_sp_raw) / 100.0;
+  ELSE
+    chain_speed_sp_m_per_min := CHAIN_SPEED_DEFAULT_M_PER_MIN;
+  END_IF;
+
+
+  (* ===== 2. Operator commands: take each one and clear it ===== *)
+  start_request := cmd_start <> 0;
+  stop_request := cmd_stop <> 0;
+  reset_request := cmd_reset <> 0;
+  hold_request := cmd_hold <> 0;
+  cmd_start := 0;
+  cmd_stop := 0;
+  cmd_reset := 0;
+  cmd_hold := 0;
+
+
+  (* ===== 3. Interlocks: each condition and what it protects ===== *)
+
+  (* Field I/O watchdog. Protects against running blind: if the twin's
+     heartbeat stops changing, the inputs are old values, not the machine. *)
+  comms_timer(IN := heartbeat_raw = last_heartbeat, PT := FIELD_COMMS_TIMEOUT);
+  last_heartbeat := heartbeat_raw;
+  comms_lost := comms_timer.Q;
+
+  (* Emergency stop. Protects people. The hardwired safety relay has already
+     cut the fan drive and the burner; the PLC follows with its state. *)
+  estop_active := NOT estop_released OR NOT safety_relay_ok;
+
+  (* Chamber door. Protects a person inside the chamber from the fan and the heat. *)
+  door_open := NOT door_closed;
+
+  (* Fan motor current. 110 % for 2 s: warning only. 125 % for 1 s: trip.
+     Protects the motor winding from overheating (overload). *)
+  current_warning_timer(IN := fan_current_a > FAN_RATED_CURRENT_A * FAN_CURRENT_WARNING_PCT / 100.0,
+                        PT := FAN_CURRENT_WARNING_DELAY);
+  current_trip_timer(IN := fan_current_a > FAN_RATED_CURRENT_A * FAN_CURRENT_TRIP_PCT / 100.0,
+                     PT := FAN_CURRENT_TRIP_DELAY);
+  fan_overcurrent_trip := current_trip_timer.Q;
+  IF current_warning_timer.Q THEN
+    warning_bits := 1;
+  ELSE
+    warning_bits := 0;
+  END_IF;
+
+  (* Over-temperature, any thermocouple. Protects the fabric (scorching,
+     fire risk) and the chamber. Trips at once, like a temperature limiter. *)
+  overtemp_trip := hottest_tc_c > ZONE_OVERTEMP_TRIP_C;
+
+  (* Chain speed mismatch. Protects the fabric from being skewed or torn and
+     the chain from jamming when left and right do not run together. *)
+  chain_mismatch_timer(IN := chain_run_cmd
+                             AND ABS(chain_left_m_per_min - chain_right_m_per_min) > CHAIN_MISMATCH_TRIP_M_PER_MIN,
+                       PT := CHAIN_MISMATCH_TRIP_DELAY);
+  chain_mismatch_trip := chain_mismatch_timer.Q;
+
+  (* Damper not following its command. Protects the drying: a stuck damper
+     either traps the moisture or wastes heat. The delay is longer than a full
+     damper stroke, so a normal move never trips it. The target is the one
+     set in section 5 of the previous scan, 50 ms ago. *)
+  damper_error_timer(IN := ABS(damper_target_pct - damper_pos_pct) > DAMPER_ERROR_TRIP_PCT,
+                     PT := DAMPER_ERROR_TRIP_DELAY);
+  damper_fault_trip := damper_error_timer.Q;
+
+  (* Fan must reach its speed. Protects the burner: no hot air without air flow. *)
+  fan_at_speed := fan_running_fb
+                  AND fan_speed_rpm >= FAN_SYNC_SPEED_RPM * fan_speed_cmd_pct / 100.0 * FAN_AT_SPEED_PCT_OF_CMD / 100.0;
+  fan_speed_timer(IN := fan_run_cmd AND NOT fan_at_speed, PT := FAN_SPEED_TIMEOUT);
+  fan_not_at_speed_trip := fan_speed_timer.Q;
+
+  (* Fan run feedback lost while commanded on. Protects against running the
+     burner with a stopped fan (drive fault, contactor dropped out). *)
+  fan_feedback_timer(IN := fan_run_cmd AND NOT fan_running_fb, PT := FAN_FEEDBACK_LOST_DELAY);
+  fan_feedback_lost_trip := fan_feedback_timer.Q;
+
+  (* Which interlock is active right now. The first one in this list wins. *)
+  first_trip_now := 0;
+  IF comms_lost THEN first_trip_now := TRIP_FIELD_COMMS_LOST;
+  ELSIF estop_active THEN first_trip_now := TRIP_ESTOP;
+  ELSIF door_open THEN first_trip_now := TRIP_DOOR_OPEN;
+  ELSIF fan_overcurrent_trip THEN first_trip_now := TRIP_FAN_OVERCURRENT;
+  ELSIF overtemp_trip THEN first_trip_now := TRIP_OVERTEMP;
+  ELSIF fan_feedback_lost_trip THEN first_trip_now := TRIP_FAN_FEEDBACK_LOST;
+  ELSIF fan_not_at_speed_trip THEN first_trip_now := TRIP_FAN_NOT_AT_SPEED;
+  ELSIF chain_mismatch_trip THEN first_trip_now := TRIP_CHAIN_MISMATCH;
+  ELSIF damper_fault_trip THEN first_trip_now := TRIP_DAMPER_NOT_FOLLOWING;
+  END_IF;
+
+  (* One bit per active condition, for the HMI and the tests *)
+  interlock_bits := 0;
+  IF estop_active THEN interlock_bits := interlock_bits + 1; END_IF;
+  IF door_open THEN interlock_bits := interlock_bits + 2; END_IF;
+  IF fan_overcurrent_trip THEN interlock_bits := interlock_bits + 4; END_IF;
+  IF overtemp_trip THEN interlock_bits := interlock_bits + 8; END_IF;
+  IF chain_mismatch_trip THEN interlock_bits := interlock_bits + 16; END_IF;
+  IF damper_fault_trip THEN interlock_bits := interlock_bits + 32; END_IF;
+  IF fan_not_at_speed_trip THEN interlock_bits := interlock_bits + 64; END_IF;
+  IF fan_feedback_lost_trip THEN interlock_bits := interlock_bits + 128; END_IF;
+  IF comms_lost THEN interlock_bits := interlock_bits + 512; END_IF;
+
+
+  (* ===== 4. Machine states ===== *)
+
+  (* Any interlock in an active state trips the machine. The first cause is
+     kept (first-out), so the fault finder sees what started it. *)
+  IF first_trip_now <> 0 AND machine_state <> STATE_STOPPED AND machine_state <> STATE_FAULT THEN
+    machine_state := STATE_FAULT;
+    trip_code := first_trip_now;
+  END_IF;
+
+  CASE machine_state OF
+    2: (* STOPPED *)
+      IF reset_request AND first_trip_now = 0 THEN
+        machine_state := STATE_IDLE;
+      END_IF;
+
+    4: (* IDLE *)
+      IF start_request THEN
+        machine_state := STATE_STARTING;
+      ELSIF stop_request THEN
+        machine_state := STATE_STOPPED;
+      END_IF;
+
+    3: (* STARTING *)
+      IF stop_request THEN
+        machine_state := STATE_STOPPING;
+      ELSIF at_temp_timer.Q THEN
+        machine_state := STATE_RUNNING;
+      END_IF;
+
+    6: (* RUNNING *)
+      IF stop_request THEN
+        machine_state := STATE_STOPPING;
+      ELSIF hold_request THEN
+        machine_state := STATE_HELD;
+      END_IF;
+
+    11: (* HELD *)
+      IF stop_request THEN
+        machine_state := STATE_STOPPING;
+      ELSIF start_request THEN
+        machine_state := STATE_RUNNING;
+      END_IF;
+
+    7: (* STOPPING *)
+      IF zone_temp_c < FAN_STOP_BELOW_C THEN
+        machine_state := STATE_STOPPED;
+      END_IF;
+
+    9: (* FAULT: reset only when the cause is gone and the fan has stopped *)
+      IF reset_request AND first_trip_now = 0 AND fan_speed_rpm < FAN_STOPPED_RPM THEN
+        machine_state := STATE_STOPPED;
+        trip_code := 0;
+      END_IF;
+  END_CASE;
+
+
+  (* ===== 5. What each state wants from the machine ===== *)
+  fan_wanted := FALSE;
+  burner_wanted := FALSE;
+  chain_wanted := FALSE;
+  damper_target_pct := 0.0;
+
+  CASE machine_state OF
+    3: (* STARTING *)
+      fan_wanted := TRUE;
+      burner_wanted := TRUE;
+      damper_target_pct := DAMPER_HEATUP_PCT;
+    6: (* RUNNING *)
+      fan_wanted := TRUE;
+      burner_wanted := TRUE;
+      chain_wanted := TRUE;
+      damper_target_pct := DAMPER_PRODUCTION_PCT;
+    11: (* HELD *)
+      fan_wanted := TRUE;
+      burner_wanted := TRUE;
+      damper_target_pct := DAMPER_HEATUP_PCT;
+    7: (* STOPPING: fan runs on so the hot chamber does not cook the fan
+          bearings and the chain with standing heat *)
+      fan_wanted := TRUE;
+      damper_target_pct := DAMPER_COOLDOWN_PCT;
+    9: (* FAULT: burner and chain always off. The fan runs on to cool the
+          chamber, unless the fan itself, a person or the e-stop is the reason
+          for the trip, or the PLC cannot see the machine. *)
+      fan_stop_on_trip := trip_code = TRIP_ESTOP OR trip_code = TRIP_DOOR_OPEN
+                          OR trip_code = TRIP_FAN_OVERCURRENT OR trip_code = TRIP_FAN_FEEDBACK_LOST
+                          OR trip_code = TRIP_FAN_NOT_AT_SPEED OR trip_code = TRIP_FIELD_COMMS_LOST;
+      fan_wanted := NOT fan_stop_on_trip AND zone_temp_c >= FAN_STOP_BELOW_C;
+      damper_target_pct := DAMPER_COOLDOWN_PCT;
+  END_CASE;
+
+
+  (* ===== 6. Outputs with their permissives ===== *)
+
+  (* Fan: never against an active e-stop, open door or fan trip. *)
+  fan_run_cmd := fan_wanted AND NOT estop_active AND NOT door_open AND NOT fan_overcurrent_trip;
+  IF fan_run_cmd THEN
+    fan_speed_cmd_pct := FAN_OPERATING_SPEED_PCT;
+  ELSE
+    fan_speed_cmd_pct := 0.0;
+  END_IF;
+
+  (* Burner: only with the fan running at speed and no interlock active. *)
+  burner_enable := burner_wanted AND fan_at_speed AND first_trip_now = 0;
+  zone_pi(enable := burner_enable,
+          setpoint_c := zone_setpoint_c,
+          measured_c := zone_temp_c,
+          gain_pct_per_k := ZONE_PI_GAIN_PCT_PER_K,
+          integral_time_s := ZONE_PI_INTEGRAL_TIME_S,
+          cycle_time_s := CYCLE_TIME_S,
+          out_min_pct := 0.0,
+          out_max_pct := 100.0);
+  burner_cmd_pct := zone_pi.output_pct;
+
+  (* Zone at temperature for the hold time: fabric may start. *)
+  at_temp_timer(IN := machine_state = STATE_STARTING AND burner_enable
+                      AND ABS(zone_temp_c - zone_setpoint_c) <= ZONE_AT_TEMP_BAND_C,
+                PT := ZONE_AT_TEMP_HOLD);
+
+  (* Chain: only in production with no interlock active. *)
+  chain_run_cmd := chain_wanted AND first_trip_now = 0;
+
+  (* Scale the outputs into the registers *)
+  fan_speed_cmd_raw := REAL_TO_INT(fan_speed_cmd_pct * 10.0);
+  burner_firing_cmd_raw := REAL_TO_INT(burner_cmd_pct * 10.0);
+  IF chain_run_cmd THEN
+    chain_speed_cmd_raw := REAL_TO_INT(chain_speed_sp_m_per_min * 100.0);
+  ELSE
+    chain_speed_cmd_raw := 0;
+  END_IF;
+  damper_cmd_raw := REAL_TO_INT(damper_target_pct * 10.0);
+
+  (* Status for the HMI *)
+  zone_temp_x10 := REAL_TO_INT(zone_temp_c * 10.0);
+  burner_output_x10 := REAL_TO_INT(burner_cmd_pct * 10.0);
+END_PROGRAM
+
+
+CONFIGURATION Config0
+  RESOURCE Res0 ON PLC
+    (* The program runs every 50 ms (the scan cycle). *)
+    TASK MainTask(INTERVAL := T#50ms, PRIORITY := 0);
+    PROGRAM Inst0 WITH MainTask : StenterSection;
+  END_RESOURCE
+END_CONFIGURATION

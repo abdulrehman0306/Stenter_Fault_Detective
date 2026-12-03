@@ -59,13 +59,28 @@ def motor_current_a(total_torque_pct):
     return math.sqrt(magnetising_current ** 2 + torque_current ** 2)
 
 
-def step_fan(state, commands, zone_temp_c, dt_s):
+def step_fan(state, commands, zone_temp_c, dt_s, drive_enabled=True):
     """Advance the fan by one time step.
 
     Inputs: state (MachineState, changed in place), commands (Commands),
-    zone_temp_c (true air temperature the fan moves), dt_s (time step in s).
+    zone_temp_c (true air temperature the fan moves), dt_s (time step in s),
+    drive_enabled (False when the safety relay has cut the drive).
     """
     rated_freq = settings.FAN_MOTOR_RATED_FREQ_HZ
+
+    if not drive_enabled:
+        coast_fan(state, zone_temp_c, dt_s)
+        return
+
+    # Drive enabled but its output is off while the wheel still turns (after an
+    # e-stop and safety reset): without a run command the wheel keeps coasting.
+    # With a run command the VFD catches the turning wheel at its present speed
+    # ("flying restart") instead of starting from 0 Hz.
+    if state.vfd_freq_hz == 0.0 and state.fan_speed_rpm > 0.0:
+        if not commands.fan_run:
+            coast_fan(state, zone_temp_c, dt_s)
+            return
+        state.vfd_freq_hz = (state.fan_speed_rpm * settings.FAN_MOTOR_POLE_PAIRS / 60.0)
 
     # --- VFD output frequency ramps towards the command ---
     if commands.fan_run:
@@ -120,6 +135,33 @@ def step_fan(state, commands, zone_temp_c, dt_s):
     steady_winding_temp_c = (settings.MOTOR_AMBIENT_TEMP_C
                              + settings.FAN_MOTOR_RATED_TEMP_RISE_K * loss_ratio)
     state.winding_temp_c += ((steady_winding_temp_c - state.winding_temp_c)
+                             * dt_s / settings.FAN_MOTOR_THERMAL_TIME_CONSTANT_S)
+
+
+def coast_fan(state, zone_temp_c, dt_s):
+    """The drive is cut (safe torque off): no current, the fan wheel coasts down.
+
+    Only the air and the bearings brake the wheel, so a heavy fan takes
+    minutes to stop. The VFD output is off, so its "running" signal drops at once.
+    """
+    state.vfd_freq_hz = 0.0
+    state.fan_running = False
+    state.fan_current_a = 0.0
+
+    speed_pct = 100.0 * state.fan_speed_rpm / settings.FAN_MOTOR_SYNC_SPEED_RPM
+    state.fan_load_torque_pct = fan_load_torque_pct(speed_pct, air_density_ratio(zone_temp_c))
+    braking_torque_pct = state.fan_load_torque_pct
+    if state.fan_speed_rpm > 0.0:
+        braking_torque_pct += bearing_friction_torque_pct(state.bearing_wear_pct)
+
+    # Deceleration = braking torque / inertia
+    braking_torque_nm = braking_torque_pct / 100.0 * settings.FAN_MOTOR_RATED_TORQUE_NM
+    decel_rad_per_s2 = braking_torque_nm / settings.FAN_INERTIA_KG_M2
+    decel_rpm_per_s = decel_rad_per_s2 * 60.0 / (2.0 * math.pi)
+    state.fan_speed_rpm = max(0.0, state.fan_speed_rpm - decel_rpm_per_s * dt_s)
+
+    # No current: the winding only cools down towards the motor ambient.
+    state.winding_temp_c += ((settings.MOTOR_AMBIENT_TEMP_C - state.winding_temp_c)
                              * dt_s / settings.FAN_MOTOR_THERMAL_TIME_CONSTANT_S)
 
 

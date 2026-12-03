@@ -1,0 +1,50 @@
+# Stage 2: the machine twin and the PLC.
+#
+#   twin   simulated dryer section, a Modbus TCP field device (port 5020)
+#   plc    OpenPLC Runtime with the stenter program; it polls the twin
+#          web page http://localhost:8080 (default login openplc / openplc)
+#          its own Modbus TCP server is on localhost:5502 (status and commands)
+#
+# Start:  docker compose up -d --build
+# Faster simulated clock (tests, demos):  TWIN_SPEED_FACTOR=10 docker compose up -d
+
+services:
+  twin:
+    build: .
+    image: stenter-twin:latest
+    init: true
+    environment:
+      TWIN_SPEED_FACTOR: ${TWIN_SPEED_FACTOR:-1}
+    ports:
+      # Only reachable from this computer: tests and the demo use it for the
+      # shop-floor actions (e-stop, door) and to read the simulated time.
+      - "127.0.0.1:5020:5020"
+    networks:
+      field:
+        # Fixed address: OpenPLC's Modbus master needs an IP address.
+        ipv4_address: 172.30.0.10
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 5020), timeout=2)"]
+      interval: 2s
+      retries: 30
+
+  plc:
+    build:
+      context: .
+      dockerfile: plc/Dockerfile
+    image: stenter-openplc:latest
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:5502:502"
+    networks:
+      field:
+        ipv4_address: 172.30.0.20
+    depends_on:
+      twin:
+        condition: service_healthy
+
+networks:
+  field:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24

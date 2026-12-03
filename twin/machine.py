@@ -13,6 +13,7 @@ import settings
 from twin.conveyor import step_conveyor
 from twin.fan import step_fan
 from twin.heating_zone import step_burner, step_damper, step_thermocouples, step_zone_temperature
+from twin.safety_relay import step_safety_relay
 
 
 @dataclass
@@ -57,6 +58,8 @@ class MachineState:
     # Safety inputs (healthy: door closed, emergency stop released)
     door_closed: bool = True
     estop_released: bool = True
+    safety_relay_ok: bool = True          # hardwired e-stop circuit (see safety_relay.py)
+    safety_reset_pressed: bool = False
 
     # Latest sensor readings with noise, refreshed every step
     measured: dict = field(default_factory=dict)
@@ -77,8 +80,10 @@ def new_machine(seed=settings.RANDOM_SEED):
 
 def step_machine(state, commands, rng, dt_s=settings.TIME_STEP_S):
     """Advance the whole machine by one time step and refresh the sensor values."""
-    step_fan(state, commands, state.zone_temp_c, dt_s)
-    step_burner(state, commands, dt_s)
+    # The hardwired safety relay acts first and does not depend on any command.
+    step_safety_relay(state)
+    step_fan(state, commands, state.zone_temp_c, dt_s, drive_enabled=state.safety_relay_ok)
+    step_burner(state, commands, dt_s, gas_valve_powered=state.safety_relay_ok)
     step_damper(state, commands, dt_s)
     step_conveyor(state, commands, dt_s)
     step_zone_temperature(state, dt_s)
@@ -129,4 +134,5 @@ def measure_sensors(state, rng):
     measured["fan_running_fb"] = state.fan_running
     measured["door_closed"] = state.door_closed
     measured["estop_released"] = state.estop_released
+    measured["safety_relay_ok"] = state.safety_relay_ok
     return measured
