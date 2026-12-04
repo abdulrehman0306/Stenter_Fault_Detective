@@ -21,10 +21,13 @@ FROM openplc_base
 # The Structured Text program goes where the OpenPLC web page would put an uploaded program.
 COPY plc/program/stenter.st /workdir/webserver/st_files/stenter.st
 COPY plc/configure_openplc.py /workdir/configure_openplc.py
+COPY plc/speed_patch.py /workdir/speed_patch.py
 
+# Let PLC_SPEED_FACTOR speed up the whole PLC in step with the twin (see speed_patch.py).
 # Register the program and the twin as a Modbus slave device in OpenPLC's settings
 # database, then compile the program (Structured Text -> C -> Linux program).
 RUN cd /workdir/webserver \
+    && ../.venv/bin/python3 ../speed_patch.py core \
     && ../.venv/bin/python3 ../configure_openplc.py \
     && ./scripts/compile_program.sh stenter.st
 

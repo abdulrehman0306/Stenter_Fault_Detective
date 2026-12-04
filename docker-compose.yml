@@ -17,6 +17,8 @@ services:
     init: true
     environment:
       TWIN_SPEED_FACTOR: ${TWIN_SPEED_FACTOR:-1}
+      # Random seed of the twin's sensor noise (and fault randomness); empty = settings.RANDOM_SEED
+      TWIN_SEED: ${TWIN_SEED:-}
     ports:
       # Only reachable from this computer: tests and the demo use it for the
       # shop-floor actions (e-stop, door) and to read the simulated time.
@@ -35,6 +37,10 @@ services:
       context: .
       dockerfile: plc/Dockerfile
     image: stenter-openplc:latest
+    environment:
+      # 1 = real time. With the same value as TWIN_SPEED_FACTOR the PLC's time,
+      # timers and PI run as fast as the twin (see plc/speed_patch.py).
+      PLC_SPEED_FACTOR: ${PLC_SPEED_FACTOR:-1}
     ports:
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:5502:502"

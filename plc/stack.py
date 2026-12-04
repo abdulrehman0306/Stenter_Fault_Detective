@@ -23,12 +23,16 @@ def docker_command():
     return None
 
 
-def compose(*args, speed_factor=1, extra_env=None):
-    """Run 'docker compose ...' in the project folder with the twin at this speed factor.
+def compose(*args, speed_factor=1, plc_speed_factor=1, extra_env=None):
+    """Run 'docker compose ...' in the project folder.
 
+    speed_factor: the twin's simulated seconds per real second.
+    plc_speed_factor: the same for the PLC (1 = real time). Give both the same
+        value to run the whole machine faster with the PLC's timing intact.
     extra_env: more environment values for docker-compose.yml (they win over .env).
     """
-    env = dict(os.environ, TWIN_SPEED_FACTOR=str(speed_factor), **(extra_env or {}))
+    env = dict(os.environ, TWIN_SPEED_FACTOR=str(speed_factor), PLC_SPEED_FACTOR=str(plc_speed_factor),
+               **(extra_env or {}))
     # Docker prints UTF-8 progress characters; the Windows default codec cannot read them.
     return subprocess.run([docker_command(), "compose", *args], cwd=PROJECT_DIR, env=env,
                           capture_output=True, text=True, encoding="utf-8", errors="replace",

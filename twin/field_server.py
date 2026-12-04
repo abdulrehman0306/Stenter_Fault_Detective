@@ -159,7 +159,7 @@ async def run_twin(server, speed_factor, seed=settings.RANDOM_SEED):
         now_real_s = time.monotonic()
         # A late pass means the computer (or the Docker VM) paused the twin, and the
         # PLC may then see a frozen heartbeat. Log it, so a "comms lost" trip can be traced.
-        late_s = now_real_s - last_real_s - settings.TWIN_UPDATE_INTERVAL_S
+        late_s = now_real_s - last_real_s - max(settings.TWIN_UPDATE_INTERVAL_S / speed_factor, 0.005)
         if late_s > 0.5:
             print(f"twin loop {late_s:.1f} s late (real time)", flush=True)
         sim_time_owed_s += (now_real_s - last_real_s) * speed_factor
@@ -171,18 +171,22 @@ async def run_twin(server, speed_factor, seed=settings.RANDOM_SEED):
 
         heartbeat = (heartbeat + 1) % 30000
         await publish_measurements(server, state, heartbeat, forced)
-        await asyncio.sleep(settings.TWIN_UPDATE_INTERVAL_S)
+        # Faster clock, more frequent updates: the registers stay as fresh in
+        # simulated time as in real time (but not more often than every 5 ms).
+        await asyncio.sleep(max(settings.TWIN_UPDATE_INTERVAL_S / speed_factor, 0.005))
 
 
 async def main():
     host = os.environ.get("TWIN_HOST", "0.0.0.0")
     port = int(os.environ.get("TWIN_PORT", settings.TWIN_MODBUS_PORT))
     speed_factor = float(os.environ.get("TWIN_SPEED_FACTOR", settings.TWIN_DEFAULT_SPEED_FACTOR))
+    seed = int(os.environ.get("TWIN_SEED") or settings.RANDOM_SEED)     # empty = default seed
     server, port = await start_field_server(host, port)
-    print(f"Twin field device on {host}:{port}, speed factor {speed_factor:g} (simulated machine)", flush=True)
+    print(f"Twin field device on {host}:{port}, speed factor {speed_factor:g}, seed {seed} "
+          f"(simulated machine)", flush=True)
     for name, (start_s, severity) in settings.INJECTED_FAULTS.items():
         print(f"SIMULATED FAULT from settings: {name}, starts at {start_s:g} s, severity {severity:g}", flush=True)
-    await run_twin(server, speed_factor)
+    await run_twin(server, speed_factor, seed)
 
 
 if __name__ == "__main__":

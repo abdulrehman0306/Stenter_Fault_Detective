@@ -78,7 +78,7 @@ OpenPLC polls the twin and copies its registers into fixed PLC addresses, starti
 | Input registers 0-11 | `%IW100` - `%IW111` | speeds, current, temperatures (x 10 or x 100), heartbeat |
 | Holding registers 0-3 | `%QW100` - `%QW103` | fan speed, burner firing, chain speed, damper command |
 
-OpenPLC's own Modbus server (for the OPC UA gateway and the tests) gives access to `%MW0..` at holding register 1024 and up: operator commands (start, stop, reset, hold), status (state, first-out trip code, warnings) and, from Stage 4, the advice block (`%MW20..%MW26`).
+OpenPLC's own Modbus server (for the OPC UA gateway and the tests) gives access to `%MW0..` at holding register 1024 and up: operator commands (start, stop, reset, hold), status (state, first-out trip code, warnings) from Stage 4, the advice block (`%MW20..%MW26`) and, from Stage 5, a log of the last 8 state changes (`%MW30..%MW38`).
 
 ### Machine states and interlocks
 
@@ -109,7 +109,7 @@ After a trip the burner and chain stop at once. The fan runs on to cool the cham
 
 ### What live testing revealed
 
-- **A faster simulated clock changes the control loop.** Running the twin 10 times faster than real time left the zone about 4 C below its set point, because the PLC's PI integrates on its own real-time clock while the heat moved 10 times faster. The interlock tests still use the faster clock (they check limits, not control quality) and hold the simulated zone at the set point while the PLC waits for "at temperature"; the demo above runs in real time.
+- **A faster simulated clock changes the control loop.** Running the twin 10 times faster than real time left the zone about 4 C below its set point, because the PLC's PI integrates on its own real-time clock while the heat moved 10 times faster. The interlock tests still use the faster clock (they check limits, not control quality) and hold the simulated zone at the set point while the PLC waits for "at temperature"; the demo above runs in real time. (Stage 5 removes this limit by speeding up the PLC as well.)
 - **A one-shot reset can be lost.** OpenPLC sees the twin through a 100 ms poll. A reset pressed in the same instant as the safety reset was correctly refused, because the PLC still saw the relay as off. Operator, demo and tests now wait until the PLC shows no active interlock.
 - **The fan wheel must keep coasting after a safety reset.** A first version of the twin stopped the wheel at once when the drive got its power back. The twin now keeps coasting without a run command, and catches the turning wheel at its present speed when a run command comes (a "flying restart").
 
@@ -235,6 +235,101 @@ For now the PLC only reads the advice and echoes it into `%MW24..%MW26`, which t
 - **Retries hide a lost PLC.** The Modbus client library retries each request 3 times by default, so a PLC that stopped answering was only noticed after about 4 s. The gateway's poll loop already asks again every 0.2 s, so the client now does not retry, and a lost PLC shows as Bad after about 1 s.
 - **The certificate must name the host the client uses.** A container gets a new random host name every time it is recreated, so the first certificate named a host nobody connects to and was made again on every start. The gateway container now has a fixed host name, and its certificate names both that and `localhost`.
 
+## Stage 5: the Fault Detective
+
+The Fault Detective watches the PLC's tags and warns before a trip. It has two methods, both trained on **healthy runs only**:
+
+- **Physics residuals.** Each sensor is compared with what it should read. A residual is "measured minus expected". The expected value comes from physics or from the neighbouring sensors, never from the fault. On a healthy machine each residual stays inside a narrow band; a developing fault pushes it out.
+- **An Isolation Forest** (scikit-learn). It is told nothing about physics. It learns which combinations of simple features (averages and spreads over the last minute) are normal, and flags windows that look like no healthy window.
+
+Both only use data up to the moment they judge, as they would live. A test checks this: what the detector says at a moment does not change when later data arrives.
+
+### Running the PLC and the twin 10 times faster
+
+Training and testing needs many runs of the whole machine with the real PLC. In real time that is far too slow, and Stage 2 showed that speeding up only the twin changes the PLC's control loop. So now the PLC runs faster too.
+
+OpenPLC does not read the computer clock for its timers. Each scan it adds the task interval (50 ms) to the PLC's own time, and the PI controller also integrates 50 ms per scan. [plc/speed_patch.py](plc/speed_patch.py) changes two lines of OpenPLC during the Docker build: the pause between scans and the pause between polls of the twin are divided by `PLC_SPEED_FACTOR`. With `PLC_SPEED_FACTOR=10` and `TWIN_SPEED_FACTOR=10`, the twin, the PLC timers and the PI all run 10 times faster together. Without the variable, OpenPLC behaves as before.
+
+To check it, the six Stage 3 fault runs were repeated at 10x with the same seed:
+
+| Simulated fault | PLC trip, real time (Stage 3) | PLC trip, 10x | Trip after fault start, real time | Trip after fault start, 10x |
+|---|---|---|---|---|
+| Thermocouple failure | over-temperature | over-temperature | 17.6 min | 17.7 min |
+| Thermocouple drift | over-temperature | over-temperature | 21.5 min | 21.8 min |
+| Bearing wear | fan overcurrent | fan overcurrent | 25.3 min | 25.2 min |
+| Contactor chatter | fan run feedback lost | fan run feedback lost | 10.7 min | 12.2 min |
+| Sticky damper | damper not following | damper not following | 3.6 min | 3.3 min |
+| Chain desync | chain speed mismatch | chain speed mismatch | 10.8 min | 10.9 min |
+
+Every fault ended in the same trip. For the sticky damper the time from RUNNING to the trip was 89.7 s at 10x against 90.1 s in real time; the difference in the table comes from the warm start, which ends at the edge of the 175 C "at temperature" band, where sensor noise decides when the 60 s timer starts. In that run the zone temperature and burner output at 10x followed the real-time run within 0.3 C and about 1 %. Contactor chatter differs because it is decided by single drop-outs: replaying the same seed in the twin alone, two drop-outs lasted exactly 2.00 s, right at the PLC's 2 s limit. In real time one of them tripped; at 10x the PLC tripped on the next drop-out, which lasted 2.20 s.
+
+### Training and test runs never share a seed
+
+| Runs | Seeds | Used for |
+|---|---|---|
+| 8 healthy runs | 101 to 108 | training (the only data either method learns from) |
+| 8 healthy runs | 201 to 208 | test: false alarms |
+| 18 fault runs, 3 per fault | 301 to 303 | test: warning time before the PLC trip |
+
+A healthy run is a fresh twin and PLC with its own seed: a cold or warm start, heat-up, 25 to 35 minutes of production in which the operator changes the chain speed one to three times (between 25 and 40 m/min) and sometimes holds production for a few minutes, then a stop. Fault runs are started as in Stage 3, all at severity 1. Each run was recorded once per simulated second, with the gateway's own code that reads and decodes the PLC's registers, so the detector sees the same tags, names and units as an OPC UA client. A warning on a fault run before the fault started would count as a false alarm; there were none.
+
+### The physics residuals
+
+| Residual | Expected value | Healthy band |
+|---|---|---|
+| T1, T2, T3 against the other thermocouples | 10 s average of each thermocouple minus the median of the three (they sit in the same zone) | from -2.5 to 2.3 C, depending on the sensor |
+| T1, T2, T3 jumpiness | 30 s spread of each thermocouple's difference from the median | up to 1.0 to 1.4 C |
+| Fan current against the fan law | torque grows with speed squared and with air density; learned from training: current = 5.73 A + 19.00 A x (speed / 1465 rpm)^2 x density ratio | -0.58 to 0.61 A |
+| Fan speed dips | speed below its highest value of the last minute, while the speed command is steady | down to -34 rpm |
+| Damper against an actuator model | a healthy actuator moving towards the command at its learned speed (1.45 %/s) | -3.9 to 3.7 % |
+| Chain follower against master | gap between the chains in % of the master speed, at a settled speed | -0.85 to 0.90 % |
+
+Each band is the range seen in the training runs, widened by half its width (never narrower than the sensor noise allows). A residual warns when it stays outside its band for 5 samples in a row. Fan speed dips are the exception: a dip lasts a second or two, so they warn when there are 3 separate dips within 5 minutes.
+
+### The Isolation Forest
+
+The forest builds many random trees. Each tree splits the healthy windows at a random feature and a random value, again and again. A window unlike the healthy ones is isolated after only a few splits; a normal one needs many. The average number of splits gives the score.
+
+There is one forest per machine part, each on that part's few features: fan (speed and current average and spread, winding temperature rise, run feedback missing), heating zone (zone temperature, thermocouple spread and how much it varies, burner output), damper (error between command and position, and its spread) and chain (gap and speed). A window is judged every 10 s, over the last 60 s, only in steady operation: fan running at a settled speed and no change of machine state in the window. The threshold of each forest is just below the lowest score of any healthy training window (3319 windows), and the forest warns when 3 windows in a row are below it.
+
+### Results
+
+**False alarms.** On the 8 healthy test runs (9.0 hours of operation, seeds the detector never saw) there were **no false alarms**, and none on the 8 training runs either. This is a small sample: it shows that the bands and thresholds are not tight enough to fire on normal start-ups, speed changes, holds and stops, not that false alarms can never happen.
+
+**Warning before the PLC trip**, for every fault run:
+
+| Simulated fault | PLC trip | Warning before the trip (seeds 301 / 302 / 303) | First clue | Anomaly model alone |
+|---|---|---|---|---|
+| Thermocouple failure | over-temperature | 2.8 / 5.2 / 2.9 min | T3 jumpiness (301, 302); the heating-zone forest, on thermocouple spread variation (303) | 2.6 / 5.0 / 2.9 min |
+| Thermocouple drift | over-temperature | 20.8 / 20.8 / 20.5 min | T3 against the other thermocouples | 20.3 / 20.4 / 20.2 min |
+| Bearing wear | fan overcurrent | 6.0 / 5.8 / 5.9 min | fan current against the fan law | no warning |
+| Contactor chatter | fan run feedback lost | 9.9 / 10.5 / 6.7 min | fan current against the fan law (301); fan speed dips (302, 303) | no warning |
+| Sticky damper | damper not following | 1.4 / 1.4 / 1.4 min | damper against the actuator model | no warning |
+| Chain desync | chain speed mismatch | 8.3 / 8.3 / 8.3 min | chain follower against master | no warning |
+
+Every fault was warned before the trip, and the first clue names the faulty part, not the symptom the PLC trips on. On the thermocouple failure and the drift, the PLC says "over-temperature", the Fault Detective says T3. The warning time is short where the fault itself is fast: the sticky damper only shows when the damper is commanded to a new position, and the PLC trips 90 s later.
+
+![Thermocouple failure, Fault Detective](results/stage5/detect_thermocouple_failure_seed302.png)
+
+*The real fault, simulated (seed 302). T3 starts to jump about late in the heat-up while T1 and T2 stay smooth. Its jumpiness residual (middle) leaves the healthy band and the first warning comes 5.2 minutes before the PLC trips on "over-temperature". The heating-zone forest (bottom) drops below its threshold at almost the same moment, without being told that the three thermocouples should agree.*
+
+The plots for all 18 fault runs are in [results/stage5](results/stage5), and every number above is in [results/stage5/detection.json](results/stage5/detection.json).
+
+### What each method catches that the other misses
+
+**The physics residuals catch a value that is normal on its own but wrong for the situation.** With a worn bearing the fan current was about 0.4 to 0.5 A above normal when the residual warned, and 1.2 to 1.4 A above normal just before the trip. In the healthy training runs the fan current ranged from 15.9 to 21.4 A in steady running (cold air is denser and takes more power), so to the forest the worn bearing's current looks normal. The fan law says it is too high for this speed and this air density, and the residual saw it about 6 minutes before the trip. The same holds for the damper (a normal position, but not where the command sent it) and the chain (two normal speeds, slowly drifting apart). The residuals also judge start-ups and short events: a fan speed dip of a second or two, which the forest never judges because it only looks at steady windows. In these runs the forest gave no warning before the trip for four of the six faults.
+
+**The Isolation Forest catches a combination nobody wrote a rule for.** It found both thermocouple faults almost as early as the residuals (within half a minute, once a little earlier) although nobody told it that three thermocouples in one zone must agree: it only saw that the spread between them had never looked like that on a healthy machine. Its value is for faults nobody has thought of yet, where there is no residual to break. Its weakness is the other side of that: a small change in one signal, inside the normal range of that signal, is not unusual enough. The six simulated faults each have a residual written for them, so these runs cannot show a fault that only the forest catches; that would need a fault outside the list.
+
+### What live testing revealed
+
+- **At 10x the comms watchdog is 10 times more sensitive.** One healthy training run (seed 106) tripped "field I/O comms lost" while stopping. The twin had stalled for about 1.4 s of real time, most likely a pause of the Docker host. The PLC's 2 s comms limit is 0.2 s of real time at 10x. The run was repeated and finished cleanly. Other runs had gaps in the recording of up to 21 s of simulated time without a trip. A trip like this is the simulation, not the machine, and a run with one is not used.
+- **The anomaly model was changed twice after seeing the fault results.** The first version judged every window, including start-ups and stops. Those are rare even on a healthy machine, so they gave the lowest training scores and the threshold ended so low that no fault reached it before the trip. The second version only judged steady windows, but used one forest over all 13 features: a tree splits on the changed feature only about once in 13 splits, so a window far off in one signal is hardly easier to isolate. Splitting it into one forest per machine part fixed that for the thermocouple faults. The threshold rule (lowest healthy training score) was never changed, and the healthy test runs stayed without false alarms.
+- **"5 samples in a row" ignored chatter dips.** In one chatter run the first warning came only 0.6 minutes before the trip: each dip was clearly outside the band but too short. Counting dips instead (3 within 5 minutes) moved the warning to 10.5 minutes before the trip. This was also changed after seeing the results.
+- **Ramps are not faults.** While the fan or the chains speed up, the motor draws extra current and the two chains are briefly apart, even on a healthy machine. With ramps included, the healthy chain band was about 8.5 % wide. The fan law and chain residuals now only count at a settled speed, and the chain band is under 2 % wide.
+- **A test saw state jumps that never happened.** A test samples the PLC state every 50 ms and checks every change against the allowed transitions. In two runs it reported a jump past a state (STOPPED to STARTING, then STARTING to STOPPED). The PLC program cannot make those moves: the sampler had missed a state that lasted a single 50 ms scan (STOPPING ends at once when the zone is already cool). The PLC now logs its last 8 state changes (`%MW30..%MW38`), and the test reads every change from that log instead of guessing from samples.
+- **The heat balance is not checked yet.** The spec compares T3 also against the heat balance (burner output against zone temperature). That residual is not built in this stage; the thermocouple faults are caught by comparing the thermocouples with each other.
+
 ## How to run
 
 ```
@@ -245,13 +340,16 @@ docker compose up -d --build                    # twin + OpenPLC + OPC UA gatewa
 python -m gateway.browse                        # Stage 4: print the OPC UA address space
 python -m plc.reactive_baseline                 # Stage 3: every fault, PLC only, real time
 python -m plc.reactive_baseline sticky_damper   # Stage 3: one fault
+python -m detective.runs healthy 101 102        # Stage 5: record healthy runs (twin + PLC at 10x)
+python -m detective.runs fault bearing_wear 301 # Stage 5: record a fault run
+python -m detective.evaluate                    # Stage 5: train on seeds 101-199, test on the rest
 python -m pytest -m "not plc"                   # quick tests, no Docker
 python -m pytest                                # all tests, starts Docker itself
 ```
 
-The reactive baseline starts a fresh stack for each fault and runs it in real time, because a faster clock changes the PLC's control loop (see Stage 2). A full run of all six faults takes a long time; `--plot-only` redraws the plots from the saved tables.
+The reactive baseline starts a fresh stack for each fault and runs it in real time (it was made before the PLC speed-up of Stage 5). A full run of all six faults takes a long time; `--plot-only` redraws the plots from the saved tables.
 
-The OpenPLC web page is at http://localhost:8080 (OpenPLC's default login). The OPC UA gateway is at `opc.tcp://localhost:4840/stenter/`; any OPC UA client (for example UaExpert) can browse it anonymously. For tests and demos the twin can run faster than real time: `TWIN_SPEED_FACTOR=10`. The PLC's own timers always run in real time.
+The OpenPLC web page is at http://localhost:8080 (OpenPLC's default login). The OPC UA gateway is at `opc.tcp://localhost:4840/stenter/`; any OPC UA client (for example UaExpert) can browse it anonymously. For tests and demos the twin can run faster than real time: `TWIN_SPEED_FACTOR=10`. Alone, that leaves the PLC in real time; with `PLC_SPEED_FACTOR=10` as well, the whole machine runs 10 times faster (Stage 5).
 
 ## Project layout
 
@@ -274,8 +372,14 @@ plc/link.py               talks to the PLC and the twin from outside (tests, dem
 plc/stack.py              starts and stops the Docker stack from Python
 plc/demo_stage2.py        normal day and emergency stop demo
 plc/reactive_baseline.py  runs each fault with the PLC alone and records the trip
+plc/speed_patch.py        lets OpenPLC run faster than real time, in step with the twin
 gateway/tags.py           which PLC address becomes which OPC UA variable
 gateway/server.py         the OPC UA gateway (asyncua)
 gateway/browse.py         prints the address space as a client sees it
+detective/runs.py         records healthy and fault runs of the whole machine
+detective/residuals.py    physics residuals and their healthy bands
+detective/anomaly.py      Isolation Forests, one per machine part
+detective/detector.py     both methods together: warnings and first clue
+detective/evaluate.py     trains on healthy runs, tests on other seeds, draws the plots
 tests/                    pytest checks
 ```

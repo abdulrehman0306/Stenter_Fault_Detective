@@ -43,27 +43,48 @@ def compose(*args):
 
 
 class StateLog:
-    """Watches the PLC state in the background (every 50 ms) and keeps every change."""
+    """Collects every state change the PLC makes, from the PLC's own transition log.
+
+    Sampling the state is not enough: STOPPING can end in the very next 50 ms
+    scan, and IDLE lasts only from "reset" to "start", so a poll every 50 ms
+    can miss them and then report a jump that never happened. The PLC logs its
+    last 8 changes (%MW30 count, %MW31..38 entries = old x 100 + new); reading
+    that every 50 ms sees every change. If more than 8 came between two reads,
+    some are lost, and that is counted so the test cannot pass on them.
+    """
+
+    LOG_SIZE = 8
+    COUNT_WRAP = 32000
 
     def __init__(self):
         self.link = PlantLink()
         self.link.connect()
         self.changes = []
+        self.lost = 0
         self.running = True
         self.thread = threading.Thread(target=self.watch, daemon=True)
         self.thread.start()
 
     def watch(self):
-        last = None
+        seen = None
         while self.running:
             try:
-                state = self.link.read_mw(10)[0]
+                words = self.link.read_mw(30, 1 + self.LOG_SIZE)
             except Exception:
                 time.sleep(0.05)
                 continue
-            if last is not None and state != last:
-                self.changes.append((last, state))
-            last = state
+            count, entries = words[0], words[1:]
+            if seen is None:
+                seen = count
+            new = (count - seen) % self.COUNT_WRAP
+            if new > self.LOG_SIZE:
+                self.lost += new - self.LOG_SIZE
+                seen = (count - self.LOG_SIZE) % self.COUNT_WRAP
+                new = self.LOG_SIZE
+            for i in range(new):
+                entry = entries[(seen + i) % self.LOG_SIZE]
+                self.changes.append((entry // 100, entry % 100))
+            seen = count
             time.sleep(0.05)
 
     def stop(self):
@@ -353,6 +374,7 @@ def test_hardwired_estop_works_while_the_plc_program_is_stopped(stack):
 def test_states_only_changed_along_allowed_transitions(stack):
     """Runs last: checks every state change the PLC made during all the tests above."""
     _, log = stack
+    assert log.lost == 0
     assert len(log.changes) > 20
     not_allowed = [change for change in log.changes if change not in ALLOWED_TRANSITIONS]
     assert not_allowed == []

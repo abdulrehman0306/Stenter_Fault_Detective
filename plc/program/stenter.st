@@ -129,6 +129,19 @@ PROGRAM StenterSection
     advice_seen_warning_code AT %MW24 : INT;
     advice_seen_component AT %MW25 : INT;
     advice_seen_safe_action AT %MW26 : INT;
+
+    (* ----- State transition log: the last 8 changes, so a client polling now
+       and then still sees every one. Entry = old state x 100 + new state,
+       slot = count MOD 8. *)
+    transition_count AT %MW30 : INT;
+    transition_log_0 AT %MW31 : INT;
+    transition_log_1 AT %MW32 : INT;
+    transition_log_2 AT %MW33 : INT;
+    transition_log_3 AT %MW34 : INT;
+    transition_log_4 AT %MW35 : INT;
+    transition_log_5 AT %MW36 : INT;
+    transition_log_6 AT %MW37 : INT;
+    transition_log_7 AT %MW38 : INT;
   END_VAR
 
   (* Internal variables (not located, the compiler wants them in their own block) *)
@@ -177,6 +190,8 @@ PROGRAM StenterSection
 
     last_heartbeat : INT;
     initialised : BOOL;
+    last_logged_state : INT;               (* state at the last logged transition *)
+    log_entry : INT;
 
     (* ----- Timers ----- *)
     current_warning_timer : TON;
@@ -249,7 +264,9 @@ PROGRAM StenterSection
   (* ===== 0. First scan after power-up: machine is stopped ===== *)
   IF NOT initialised THEN
     machine_state := STATE_STOPPED;
+    last_logged_state := STATE_STOPPED;
     trip_code := 0;
+    transition_count := 0;
     initialised := TRUE;
   END_IF;
 
@@ -433,6 +450,24 @@ PROGRAM StenterSection
         trip_code := 0;
       END_IF;
   END_CASE;
+
+  (* Log the change, if the state changed in this scan *)
+  IF machine_state <> last_logged_state THEN
+    log_entry := last_logged_state * 100 + machine_state;
+    CASE transition_count MOD 8 OF
+      0: transition_log_0 := log_entry;
+      1: transition_log_1 := log_entry;
+      2: transition_log_2 := log_entry;
+      3: transition_log_3 := log_entry;
+      4: transition_log_4 := log_entry;
+      5: transition_log_5 := log_entry;
+      6: transition_log_6 := log_entry;
+      7: transition_log_7 := log_entry;
+    END_CASE;
+    (* Wraps before the INT limit; 32000 is a multiple of 8, so slots stay in step *)
+    transition_count := (transition_count + 1) MOD 32000;
+    last_logged_state := machine_state;
+  END_IF;
 
 
   (* ===== 5. What each state wants from the machine ===== *)

@@ -1,0 +1,1393 @@
+{
+  "fault_sticky_damper_seed42.csv": {
+    "kind": "fault",
+    "name": "sticky_damper",
+    "seed": 42,
+    "severity": 1.0,
+    "start_s": 60.6,
+    "fault_start_s": 108.3,
+    "tripped": true,
+    "trip_s": 301.9,
+    "plc_trip_cause": "damper not following",
+    "minutes_from_fault_start_to_trip": 3.2,
+    "events": [
+      [
+        60.6,
+        "operator presses start (warm start)"
+      ],
+      [
+        108.3,
+        "simulated fault starts: sticky_damper"
+      ],
+      [
+        301.9,
+        "PLC trips: damper not following"
+      ]
+    ],
+    "file": "fault_sticky_damper_seed42.csv"
+  },
+  "speedcheck_thermocouple_failure_seed42.csv": {
+    "kind": "speedcheck",
+    "name": "thermocouple_failure",
+    "seed": 42,
+    "severity": 1.0,
+    "start_s": 54.9,
+    "fault_start_s": 54.8,
+    "tripped": true,
+    "trip_s": 1114.1,
+    "plc_trip_cause": "over-temperature",
+    "minutes_from_fault_start_to_trip": 17.7,
+    "events": [
+      [
+        54.9,
+        "simulated fault present from power on: thermocouple_failure"
+      ],
+      [
+        54.9,
+        "operator presses start (cold machine)"
+      ],
+      [
+        1114.1,
+        "PLC trips: over-temperature"
+      ]
+    ],
+    "file": "speedcheck_thermocouple_failure_seed42.csv"
+  },
+  "speedcheck_thermocouple_drift_seed42.csv": {
+    "kind": "speedcheck",
+    "name": "thermocouple_drift",
+    "seed": 42,
+    "severity": 1.0,
+    "start_s": 54.4,
+    "fault_start_s": 332.5,
+    "tripped": true,
+    "trip_s": 1638.3,
+    "plc_trip_cause": "over-temperature",
+    "minutes_from_fault_start_to_trip": 21.8,
+    "events": [
+      [
+        54.4,
+        "operator presses start (warm start)"
+      ],
+      [
+        212.2,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        332.5,
+        "simulated fault starts: thermocouple_drift"
+      ],
+      [
+        1638.3,
+        "PLC trips: over-temperature"
+      ]
+    ],
+    "file": "speedcheck_thermocouple_drift_seed42.csv"
+  },
+  "speedcheck_bearing_wear_seed42.csv": {
+    "kind": "speedcheck",
+    "name": "bearing_wear",
+    "seed": 42,
+    "severity": 1.0,
+    "start_s": 55.2,
+    "fault_start_s": 333.3,
+    "tripped": true,
+    "trip_s": 1848.0,
+    "plc_trip_cause": "fan overcurrent",
+    "minutes_from_fault_start_to_trip": 25.2,
+    "events": [
+      [
+        55.2,
+        "operator presses start (warm start)"
+      ],
+      [
+        211.9,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        333.3,
+        "simulated fault starts: bearing_wear"
+      ],
+      [
+        1848.0,
+        "PLC trips: fan overcurrent"
+      ]
+    ],
+    "file": "speedcheck_bearing_wear_seed42.csv"
+  },
+  "speedcheck_contactor_chatter_seed42.csv": {
+    "kind": "speedcheck",
+    "name": "contactor_chatter",
+    "seed": 42,
+    "severity": 1.0,
+    "start_s": 53.7,
+    "fault_start_s": 331.6,
+    "tripped": true,
+    "trip_s": 1061.4,
+    "plc_trip_cause": "fan run feedback lost",
+    "minutes_from_fault_start_to_trip": 12.2,
+    "events": [
+      [
+        53.7,
+        "operator presses start (warm start)"
+      ],
+      [
+        211.4,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        331.6,
+        "simulated fault starts: contactor_chatter"
+      ],
+      [
+        1061.4,
+        "PLC trips: fan run feedback lost"
+      ]
+    ],
+    "file": "speedcheck_contactor_chatter_seed42.csv"
+  },
+  "speedcheck_sticky_damper_seed42.csv": {
+    "kind": "speedcheck",
+    "name": "sticky_damper",
+    "seed": 42,
+    "severity": 1.0,
+    "start_s": 54.4,
+    "fault_start_s": 101.7,
+    "tripped": true,
+    "trip_s": 301.7,
+    "plc_trip_cause": "damper not following",
+    "minutes_from_fault_start_to_trip": 3.3,
+    "events": [
+      [
+        54.4,
+        "operator presses start (warm start)"
+      ],
+      [
+        101.7,
+        "simulated fault starts: sticky_damper"
+      ],
+      [
+        301.7,
+        "PLC trips: damper not following"
+      ]
+    ],
+    "file": "speedcheck_sticky_damper_seed42.csv"
+  },
+  "speedcheck_chain_desync_seed42.csv": {
+    "kind": "speedcheck",
+    "name": "chain_desync",
+    "seed": 42,
+    "severity": 1.0,
+    "start_s": 54.0,
+    "fault_start_s": 332.7,
+    "tripped": true,
+    "trip_s": 987.5,
+    "plc_trip_cause": "chain speed mismatch",
+    "minutes_from_fault_start_to_trip": 10.9,
+    "events": [
+      [
+        54.0,
+        "operator presses start (warm start)"
+      ],
+      [
+        211.9,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        332.7,
+        "simulated fault starts: chain_desync"
+      ],
+      [
+        987.5,
+        "PLC trips: chain speed mismatch"
+      ]
+    ],
+    "file": "speedcheck_chain_desync_seed42.csv"
+  },
+  "healthy_healthy_seed101.csv": {
+    "kind": "healthy",
+    "name": "healthy",
+    "seed": 101,
+    "start_s": 54.6,
+    "ended_in": "STOPPED",
+    "tripped": false,
+    "events": [
+      [
+        54.6,
+        "operator presses start (cold machine)"
+      ],
+      [
+        1184.6,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        1710.3,
+        "operator holds production"
+      ],
+      [
+        1865.1,
+        "operator resumes production"
+      ],
+      [
+        1920.6,
+        "operator sets chain speed 35.4 m/min"
+      ],
+      [
+        2180.1,
+        "operator sets chain speed 28.2 m/min"
+      ],
+      [
+        2523.4,
+        "operator sets chain speed 39.6 m/min"
+      ],
+      [
+        2804.6,
+        "operator presses stop"
+      ],
+      [
+        4584.8,
+        "machine STOPPED"
+      ]
+    ],
+    "file": "healthy_healthy_seed101.csv"
+  },
+  "healthy_healthy_seed102.csv": {
+    "kind": "healthy",
+    "name": "healthy",
+    "seed": 102,
+    "start_s": 54.8,
+    "ended_in": "STOPPED",
+    "tripped": false,
+    "events": [
+      [
+        54.8,
+        "operator presses start (warm start)"
+      ],
+      [
+        217.9,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        1208.9,
+        "operator sets chain speed 27.7 m/min"
+      ],
+      [
+        2089.1,
+        "operator presses stop"
+      ],
+      [
+        3894.5,
+        "machine STOPPED"
+      ]
+    ],
+    "file": "healthy_healthy_seed102.csv"
+  },
+  "healthy_healthy_seed103.csv": {
+    "kind": "healthy",
+    "name": "healthy",
+    "seed": 103,
+    "start_s": 54.4,
+    "ended_in": "STOPPED",
+    "tripped": false,
+    "events": [
+      [
+        54.4,
+        "operator presses start (cold machine)"
+      ],
+      [
+        1185.8,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        2322.7,
+        "operator sets chain speed 36.1 m/min"
+      ],
+      [
+        2333.9,
+        "operator sets chain speed 34.8 m/min"
+      ],
+      [
+        2514.1,
+        "operator sets chain speed 31.9 m/min"
+      ],
+      [
+        2962.1,
+        "operator presses stop"
+      ],
+      [
+        4767.6,
+        "machine STOPPED"
+      ]
+    ],
+    "file": "healthy_healthy_seed103.csv"
+  },
+  "healthy_healthy_seed104.csv": {
+    "kind": "healthy",
+    "name": "healthy",
+    "seed": 104,
+    "start_s": 53.8,
+    "ended_in": "STOPPED",
+    "tripped": false,
+    "events": [
+      [
+        53.8,
+        "operator presses start (cold machine)"
+      ],
+      [
+        1186.2,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        1318.0,
+        "operator sets chain speed 38.7 m/min"
+      ],
+      [
+        1980.7,
+        "operator sets chain speed 26.6 m/min"
+      ],
+      [
+        2635.7,
+        "operator sets chain speed 27.2 m/min"
+      ],
+      [
+        2652.0,
+        "operator holds production"
+      ],
+      [
+        2782.4,
+        "operator resumes production"
+      ],
+      [
+        3213.8,
+        "operator presses stop"
+      ],
+      [
+        5007.2,
+        "machine STOPPED"
+      ]
+    ],
+    "file": "healthy_healthy_seed104.csv"
+  },
+  "healthy_healthy_seed105.csv": {
+    "kind": "healthy",
+    "name": "healthy",
+    "seed": 105,
+    "start_s": 51.3,
+    "ended_in": "STOPPED",
+    "tripped": false,
+    "events": [
+      [
+        51.3,
+        "operator presses start (cold machine)"
+      ],
+      [
+        1180.7,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        2333.6,
+        "operator holds production"
+      ],
+      [
+        2494.5,
+        "operator resumes production"
+      ],
+      [
+        2643.3,
+        "operator sets chain speed 27.5 m/min"
+      ],
+      [
+        2892.2,
+        "operator presses stop"
+      ],
+      [
+        4681.1,
+        "machine STOPPED"
+      ]
+    ],
+    "file": "healthy_healthy_seed105.csv"
+  },
+  "healthy_healthy_seed106.csv": {
+    "kind": "healthy",
+    "name": "healthy",
+    "seed": 106,
+    "start_s": 54.1,
+    "ended_in": "STOPPED",
+    "tripped": false,
+    "events": [
+      [
+        54.1,
+        "operator presses start (cold machine)"
+      ],
+      [
+        1184.0,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        2271.6,
+        "operator sets chain speed 32.1 m/min"
+      ],
+      [
+        3226.0,
+        "operator presses stop"
+      ],
+      [
+        5024.4,
+        "machine STOPPED"
+      ]
+    ],
+    "file": "healthy_healthy_seed106.csv"
+  },
+  "healthy_healthy_seed107.csv": {
+    "kind": "healthy",
+    "name": "healthy",
+    "seed": 107,
+    "start_s": 146.4,
+    "ended_in": "STOPPED",
+    "tripped": false,
+    "events": [
+      [
+        146.4,
+        "operator presses start (warm start)"
+      ],
+      [
+        312.6,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        911.6,
+        "operator sets chain speed 36.3 m/min"
+      ],
+      [
+        1181.4,
+        "operator sets chain speed 28.8 m/min"
+      ],
+      [
+        1453.2,
+        "operator sets chain speed 33.9 m/min"
+      ],
+      [
+        1862.0,
+        "operator holds production"
+      ],
+      [
+        2068.0,
+        "operator resumes production"
+      ],
+      [
+        2165.3,
+        "operator presses stop"
+      ],
+      [
+        3982.0,
+        "machine STOPPED"
+      ]
+    ],
+    "file": "healthy_healthy_seed107.csv"
+  },
+  "healthy_healthy_seed108.csv": {
+    "kind": "healthy",
+    "name": "healthy",
+    "seed": 108,
+    "start_s": 53.3,
+    "ended_in": "STOPPED",
+    "tripped": false,
+    "events": [
+      [
+        53.3,
+        "operator presses start (warm start)"
+      ],
+      [
+        226.6,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        678.7,
+        "operator sets chain speed 28.0 m/min"
+      ],
+      [
+        816.3,
+        "operator sets chain speed 37.8 m/min"
+      ],
+      [
+        827.8,
+        "operator holds production"
+      ],
+      [
+        971.3,
+        "operator resumes production"
+      ],
+      [
+        1000.9,
+        "operator sets chain speed 27.9 m/min"
+      ],
+      [
+        2220.2,
+        "operator presses stop"
+      ],
+      [
+        4023.6,
+        "machine STOPPED"
+      ]
+    ],
+    "file": "healthy_healthy_seed108.csv"
+  },
+  "healthy_healthy_seed201.csv": {
+    "kind": "healthy",
+    "name": "healthy",
+    "seed": 201,
+    "start_s": 53.9,
+    "ended_in": "STOPPED",
+    "tripped": false,
+    "events": [
+      [
+        53.9,
+        "operator presses start (warm start)"
+      ],
+      [
+        208.8,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        1275.4,
+        "operator holds production"
+      ],
+      [
+        1478.2,
+        "operator resumes production"
+      ],
+      [
+        1478.4,
+        "operator sets chain speed 34.3 m/min"
+      ],
+      [
+        1966.4,
+        "operator presses stop"
+      ],
+      [
+        3745.7,
+        "machine STOPPED"
+      ]
+    ],
+    "file": "healthy_healthy_seed201.csv"
+  },
+  "healthy_healthy_seed202.csv": {
+    "kind": "healthy",
+    "name": "healthy",
+    "seed": 202,
+    "start_s": 54.2,
+    "ended_in": "STOPPED",
+    "tripped": false,
+    "events": [
+      [
+        54.2,
+        "operator presses start (cold machine)"
+      ],
+      [
+        1185.0,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        1557.8,
+        "operator holds production"
+      ],
+      [
+        1731.4,
+        "operator resumes production"
+      ],
+      [
+        1731.6,
+        "operator sets chain speed 31.8 m/min"
+      ],
+      [
+        2806.4,
+        "operator sets chain speed 38.5 m/min"
+      ],
+      [
+        3189.1,
+        "operator presses stop"
+      ],
+      [
+        4985.1,
+        "machine STOPPED"
+      ]
+    ],
+    "file": "healthy_healthy_seed202.csv"
+  },
+  "healthy_healthy_seed203.csv": {
+    "kind": "healthy",
+    "name": "healthy",
+    "seed": 203,
+    "start_s": 54.5,
+    "ended_in": "STOPPED",
+    "tripped": false,
+    "events": [
+      [
+        54.5,
+        "operator presses start (warm start)"
+      ],
+      [
+        217.2,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        387.4,
+        "operator sets chain speed 28.9 m/min"
+      ],
+      [
+        1913.7,
+        "operator sets chain speed 28.5 m/min"
+      ],
+      [
+        2033.0,
+        "operator sets chain speed 25.3 m/min"
+      ],
+      [
+        2226.3,
+        "operator presses stop"
+      ],
+      [
+        4035.6,
+        "machine STOPPED"
+      ]
+    ],
+    "file": "healthy_healthy_seed203.csv"
+  },
+  "healthy_healthy_seed204.csv": {
+    "kind": "healthy",
+    "name": "healthy",
+    "seed": 204,
+    "start_s": 54.2,
+    "ended_in": "STOPPED",
+    "tripped": false,
+    "events": [
+      [
+        54.2,
+        "operator presses start (warm start)"
+      ],
+      [
+        225.6,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        608.0,
+        "operator sets chain speed 29.9 m/min"
+      ],
+      [
+        861.4,
+        "operator sets chain speed 31.2 m/min"
+      ],
+      [
+        1064.9,
+        "operator holds production"
+      ],
+      [
+        1238.6,
+        "operator resumes production"
+      ],
+      [
+        1427.5,
+        "operator sets chain speed 31.9 m/min"
+      ],
+      [
+        1781.0,
+        "operator presses stop"
+      ],
+      [
+        3573.3,
+        "machine STOPPED"
+      ]
+    ],
+    "file": "healthy_healthy_seed204.csv"
+  },
+  "healthy_healthy_seed205.csv": {
+    "kind": "healthy",
+    "name": "healthy",
+    "seed": 205,
+    "start_s": 54.6,
+    "ended_in": "STOPPED",
+    "tripped": false,
+    "events": [
+      [
+        54.6,
+        "operator presses start (warm start)"
+      ],
+      [
+        215.9,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        1102.0,
+        "operator sets chain speed 36.3 m/min"
+      ],
+      [
+        1489.1,
+        "operator sets chain speed 27.7 m/min"
+      ],
+      [
+        1720.7,
+        "operator sets chain speed 28.0 m/min"
+      ],
+      [
+        2153.1,
+        "operator presses stop"
+      ],
+      [
+        3957.2,
+        "machine STOPPED"
+      ]
+    ],
+    "file": "healthy_healthy_seed205.csv"
+  },
+  "healthy_healthy_seed206.csv": {
+    "kind": "healthy",
+    "name": "healthy",
+    "seed": 206,
+    "start_s": 54.9,
+    "ended_in": "STOPPED",
+    "tripped": false,
+    "events": [
+      [
+        54.9,
+        "operator presses start (warm start)"
+      ],
+      [
+        228.8,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        525.6,
+        "operator sets chain speed 38.7 m/min"
+      ],
+      [
+        652.8,
+        "operator sets chain speed 27.0 m/min"
+      ],
+      [
+        660.7,
+        "operator sets chain speed 32.6 m/min"
+      ],
+      [
+        895.8,
+        "operator holds production"
+      ],
+      [
+        1032.4,
+        "operator resumes production"
+      ],
+      [
+        1916.0,
+        "operator presses stop"
+      ],
+      [
+        3720.6,
+        "machine STOPPED"
+      ]
+    ],
+    "file": "healthy_healthy_seed206.csv"
+  },
+  "healthy_healthy_seed207.csv": {
+    "kind": "healthy",
+    "name": "healthy",
+    "seed": 207,
+    "start_s": 53.9,
+    "ended_in": "STOPPED",
+    "tripped": false,
+    "events": [
+      [
+        53.9,
+        "operator presses start (cold machine)"
+      ],
+      [
+        1186.3,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        2495.8,
+        "operator sets chain speed 27.3 m/min"
+      ],
+      [
+        2727.1,
+        "operator holds production"
+      ],
+      [
+        2905.7,
+        "operator resumes production"
+      ],
+      [
+        3090.7,
+        "operator presses stop"
+      ],
+      [
+        4879.8,
+        "machine STOPPED"
+      ]
+    ],
+    "file": "healthy_healthy_seed207.csv"
+  },
+  "healthy_healthy_seed208.csv": {
+    "kind": "healthy",
+    "name": "healthy",
+    "seed": 208,
+    "start_s": 53.4,
+    "ended_in": "STOPPED",
+    "tripped": false,
+    "events": [
+      [
+        53.4,
+        "operator presses start (warm start)"
+      ],
+      [
+        230.5,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        1305.8,
+        "operator sets chain speed 37.8 m/min"
+      ],
+      [
+        2199.7,
+        "operator presses stop"
+      ],
+      [
+        3998.7,
+        "machine STOPPED"
+      ]
+    ],
+    "file": "healthy_healthy_seed208.csv"
+  },
+  "fault_thermocouple_failure_seed301.csv": {
+    "kind": "fault",
+    "name": "thermocouple_failure",
+    "seed": 301,
+    "severity": 1.0,
+    "start_s": 54.2,
+    "fault_start_s": 54.1,
+    "tripped": true,
+    "trip_s": 1064.6,
+    "plc_trip_cause": "over-temperature",
+    "minutes_from_fault_start_to_trip": 16.8,
+    "events": [
+      [
+        54.2,
+        "simulated fault present from power on: thermocouple_failure"
+      ],
+      [
+        54.2,
+        "operator presses start (cold machine)"
+      ],
+      [
+        1064.6,
+        "PLC trips: over-temperature"
+      ]
+    ],
+    "file": "fault_thermocouple_failure_seed301.csv"
+  },
+  "fault_thermocouple_failure_seed302.csv": {
+    "kind": "fault",
+    "name": "thermocouple_failure",
+    "seed": 302,
+    "severity": 1.0,
+    "start_s": 55.2,
+    "fault_start_s": 55.1,
+    "tripped": true,
+    "trip_s": 1239.3,
+    "plc_trip_cause": "over-temperature",
+    "minutes_from_fault_start_to_trip": 19.7,
+    "events": [
+      [
+        55.2,
+        "simulated fault present from power on: thermocouple_failure"
+      ],
+      [
+        55.2,
+        "operator presses start (cold machine)"
+      ],
+      [
+        1239.3,
+        "PLC trips: over-temperature"
+      ]
+    ],
+    "file": "fault_thermocouple_failure_seed302.csv"
+  },
+  "fault_thermocouple_failure_seed303.csv": {
+    "kind": "fault",
+    "name": "thermocouple_failure",
+    "seed": 303,
+    "severity": 1.0,
+    "start_s": 54.5,
+    "fault_start_s": 54.4,
+    "tripped": true,
+    "trip_s": 1083.3,
+    "plc_trip_cause": "over-temperature",
+    "minutes_from_fault_start_to_trip": 17.1,
+    "events": [
+      [
+        54.5,
+        "simulated fault present from power on: thermocouple_failure"
+      ],
+      [
+        54.5,
+        "operator presses start (cold machine)"
+      ],
+      [
+        1083.3,
+        "PLC trips: over-temperature"
+      ]
+    ],
+    "file": "fault_thermocouple_failure_seed303.csv"
+  },
+  "fault_thermocouple_drift_seed301.csv": {
+    "kind": "fault",
+    "name": "thermocouple_drift",
+    "seed": 301,
+    "severity": 1.0,
+    "start_s": 51.2,
+    "fault_start_s": 335.0,
+    "tripped": true,
+    "trip_s": 1640.2,
+    "plc_trip_cause": "over-temperature",
+    "minutes_from_fault_start_to_trip": 21.8,
+    "events": [
+      [
+        51.2,
+        "operator presses start (warm start)"
+      ],
+      [
+        214.1,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        335.0,
+        "simulated fault starts: thermocouple_drift"
+      ],
+      [
+        1640.2,
+        "PLC trips: over-temperature"
+      ]
+    ],
+    "file": "fault_thermocouple_drift_seed301.csv"
+  },
+  "fault_thermocouple_drift_seed302.csv": {
+    "kind": "fault",
+    "name": "thermocouple_drift",
+    "seed": 302,
+    "severity": 1.0,
+    "start_s": 52.9,
+    "fault_start_s": 334.9,
+    "tripped": true,
+    "trip_s": 1644.6,
+    "plc_trip_cause": "over-temperature",
+    "minutes_from_fault_start_to_trip": 21.8,
+    "events": [
+      [
+        52.9,
+        "operator presses start (warm start)"
+      ],
+      [
+        214.0,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        334.9,
+        "simulated fault starts: thermocouple_drift"
+      ],
+      [
+        1644.6,
+        "PLC trips: over-temperature"
+      ]
+    ],
+    "file": "fault_thermocouple_drift_seed302.csv"
+  },
+  "fault_thermocouple_drift_seed303.csv": {
+    "kind": "fault",
+    "name": "thermocouple_drift",
+    "seed": 303,
+    "severity": 1.0,
+    "start_s": 55.0,
+    "fault_start_s": 324.2,
+    "tripped": true,
+    "trip_s": 1621.9,
+    "plc_trip_cause": "over-temperature",
+    "minutes_from_fault_start_to_trip": 21.6,
+    "events": [
+      [
+        55.0,
+        "operator presses start (warm start)"
+      ],
+      [
+        203.4,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        324.2,
+        "simulated fault starts: thermocouple_drift"
+      ],
+      [
+        1621.9,
+        "PLC trips: over-temperature"
+      ]
+    ],
+    "file": "fault_thermocouple_drift_seed303.csv"
+  },
+  "fault_bearing_wear_seed301.csv": {
+    "kind": "fault",
+    "name": "bearing_wear",
+    "seed": 301,
+    "severity": 1.0,
+    "start_s": 53.6,
+    "fault_start_s": 334.5,
+    "tripped": true,
+    "trip_s": 1848.9,
+    "plc_trip_cause": "fan overcurrent",
+    "minutes_from_fault_start_to_trip": 25.2,
+    "events": [
+      [
+        53.6,
+        "operator presses start (warm start)"
+      ],
+      [
+        214.0,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        334.5,
+        "simulated fault starts: bearing_wear"
+      ],
+      [
+        1848.9,
+        "PLC trips: fan overcurrent"
+      ]
+    ],
+    "file": "fault_bearing_wear_seed301.csv"
+  },
+  "fault_bearing_wear_seed302.csv": {
+    "kind": "fault",
+    "name": "bearing_wear",
+    "seed": 302,
+    "severity": 1.0,
+    "start_s": 53.6,
+    "fault_start_s": 334.8,
+    "tripped": true,
+    "trip_s": 1850.8,
+    "plc_trip_cause": "fan overcurrent",
+    "minutes_from_fault_start_to_trip": 25.3,
+    "events": [
+      [
+        53.6,
+        "operator presses start (warm start)"
+      ],
+      [
+        214.3,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        334.8,
+        "simulated fault starts: bearing_wear"
+      ],
+      [
+        1850.8,
+        "PLC trips: fan overcurrent"
+      ]
+    ],
+    "file": "fault_bearing_wear_seed302.csv"
+  },
+  "fault_bearing_wear_seed303.csv": {
+    "kind": "fault",
+    "name": "bearing_wear",
+    "seed": 303,
+    "severity": 1.0,
+    "start_s": 54.6,
+    "fault_start_s": 325.8,
+    "tripped": true,
+    "trip_s": 1840.9,
+    "plc_trip_cause": "fan overcurrent",
+    "minutes_from_fault_start_to_trip": 25.3,
+    "events": [
+      [
+        54.6,
+        "operator presses start (warm start)"
+      ],
+      [
+        205.5,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        325.8,
+        "simulated fault starts: bearing_wear"
+      ],
+      [
+        1840.9,
+        "PLC trips: fan overcurrent"
+      ]
+    ],
+    "file": "fault_bearing_wear_seed303.csv"
+  },
+  "fault_contactor_chatter_seed301.csv": {
+    "kind": "fault",
+    "name": "contactor_chatter",
+    "seed": 301,
+    "severity": 1.0,
+    "start_s": 53.9,
+    "fault_start_s": 335.6,
+    "tripped": true,
+    "trip_s": 1053.7,
+    "plc_trip_cause": "fan run feedback lost",
+    "minutes_from_fault_start_to_trip": 12.0,
+    "events": [
+      [
+        53.9,
+        "operator presses start (warm start)"
+      ],
+      [
+        214.7,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        335.6,
+        "simulated fault starts: contactor_chatter"
+      ],
+      [
+        1053.7,
+        "PLC trips: fan run feedback lost"
+      ]
+    ],
+    "file": "fault_contactor_chatter_seed301.csv"
+  },
+  "fault_contactor_chatter_seed302.csv": {
+    "kind": "fault",
+    "name": "contactor_chatter",
+    "seed": 302,
+    "severity": 1.0,
+    "start_s": 55.4,
+    "fault_start_s": 334.1,
+    "tripped": true,
+    "trip_s": 1179.0,
+    "plc_trip_cause": "fan run feedback lost",
+    "minutes_from_fault_start_to_trip": 14.1,
+    "events": [
+      [
+        55.4,
+        "operator presses start (warm start)"
+      ],
+      [
+        213.7,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        334.1,
+        "simulated fault starts: contactor_chatter"
+      ],
+      [
+        1179.0,
+        "PLC trips: fan run feedback lost"
+      ]
+    ],
+    "file": "fault_contactor_chatter_seed302.csv"
+  },
+  "fault_contactor_chatter_seed303.csv": {
+    "kind": "fault",
+    "name": "contactor_chatter",
+    "seed": 303,
+    "severity": 1.0,
+    "start_s": 52.9,
+    "fault_start_s": 325.6,
+    "tripped": true,
+    "trip_s": 1037.4,
+    "plc_trip_cause": "fan run feedback lost",
+    "minutes_from_fault_start_to_trip": 11.9,
+    "events": [
+      [
+        52.9,
+        "operator presses start (warm start)"
+      ],
+      [
+        205.3,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        325.6,
+        "simulated fault starts: contactor_chatter"
+      ],
+      [
+        1037.4,
+        "PLC trips: fan run feedback lost"
+      ]
+    ],
+    "file": "fault_contactor_chatter_seed303.csv"
+  },
+  "fault_sticky_damper_seed301.csv": {
+    "kind": "fault",
+    "name": "sticky_damper",
+    "seed": 301,
+    "severity": 1.0,
+    "start_s": 54.5,
+    "fault_start_s": 101.7,
+    "tripped": true,
+    "trip_s": 302.3,
+    "plc_trip_cause": "damper not following",
+    "minutes_from_fault_start_to_trip": 3.3,
+    "events": [
+      [
+        54.5,
+        "operator presses start (warm start)"
+      ],
+      [
+        101.7,
+        "simulated fault starts: sticky_damper"
+      ],
+      [
+        302.3,
+        "PLC trips: damper not following"
+      ]
+    ],
+    "file": "fault_sticky_damper_seed301.csv"
+  },
+  "fault_sticky_damper_seed302.csv": {
+    "kind": "fault",
+    "name": "sticky_damper",
+    "seed": 302,
+    "severity": 1.0,
+    "start_s": 54.1,
+    "fault_start_s": 102.3,
+    "tripped": true,
+    "trip_s": 304.1,
+    "plc_trip_cause": "damper not following",
+    "minutes_from_fault_start_to_trip": 3.4,
+    "events": [
+      [
+        54.1,
+        "operator presses start (warm start)"
+      ],
+      [
+        102.3,
+        "simulated fault starts: sticky_damper"
+      ],
+      [
+        304.1,
+        "PLC trips: damper not following"
+      ]
+    ],
+    "file": "fault_sticky_damper_seed302.csv"
+  },
+  "fault_sticky_damper_seed303.csv": {
+    "kind": "fault",
+    "name": "sticky_damper",
+    "seed": 303,
+    "severity": 1.0,
+    "start_s": 54.4,
+    "fault_start_s": 102.5,
+    "tripped": true,
+    "trip_s": 295.0,
+    "plc_trip_cause": "damper not following",
+    "minutes_from_fault_start_to_trip": 3.2,
+    "events": [
+      [
+        54.4,
+        "operator presses start (warm start)"
+      ],
+      [
+        102.5,
+        "simulated fault starts: sticky_damper"
+      ],
+      [
+        295.0,
+        "PLC trips: damper not following"
+      ]
+    ],
+    "file": "fault_sticky_damper_seed303.csv"
+  },
+  "fault_chain_desync_seed301.csv": {
+    "kind": "fault",
+    "name": "chain_desync",
+    "seed": 301,
+    "severity": 1.0,
+    "start_s": 52.2,
+    "fault_start_s": 335.4,
+    "tripped": true,
+    "trip_s": 984.1,
+    "plc_trip_cause": "chain speed mismatch",
+    "minutes_from_fault_start_to_trip": 10.8,
+    "events": [
+      [
+        52.2,
+        "operator presses start (warm start)"
+      ],
+      [
+        214.7,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        335.4,
+        "simulated fault starts: chain_desync"
+      ],
+      [
+        984.1,
+        "PLC trips: chain speed mismatch"
+      ]
+    ],
+    "file": "fault_chain_desync_seed301.csv"
+  },
+  "fault_chain_desync_seed302.csv": {
+    "kind": "fault",
+    "name": "chain_desync",
+    "seed": 302,
+    "severity": 1.0,
+    "start_s": 54.9,
+    "fault_start_s": 334.7,
+    "tripped": true,
+    "trip_s": 986.6,
+    "plc_trip_cause": "chain speed mismatch",
+    "minutes_from_fault_start_to_trip": 10.9,
+    "events": [
+      [
+        54.9,
+        "operator presses start (warm start)"
+      ],
+      [
+        213.8,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        334.7,
+        "simulated fault starts: chain_desync"
+      ],
+      [
+        986.6,
+        "PLC trips: chain speed mismatch"
+      ]
+    ],
+    "file": "fault_chain_desync_seed302.csv"
+  },
+  "fault_chain_desync_seed303.csv": {
+    "kind": "fault",
+    "name": "chain_desync",
+    "seed": 303,
+    "severity": 1.0,
+    "start_s": 54.5,
+    "fault_start_s": 325.3,
+    "tripped": true,
+    "trip_s": 974.2,
+    "plc_trip_cause": "chain speed mismatch",
+    "minutes_from_fault_start_to_trip": 10.8,
+    "events": [
+      [
+        54.5,
+        "operator presses start (warm start)"
+      ],
+      [
+        205.0,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        325.3,
+        "simulated fault starts: chain_desync"
+      ],
+      [
+        974.2,
+        "PLC trips: chain speed mismatch"
+      ]
+    ],
+    "file": "fault_chain_desync_seed303.csv"
+  }
+}
