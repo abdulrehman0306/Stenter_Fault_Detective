@@ -1,0 +1,711 @@
+{
+  "thermocouple_failure_seed301": {
+    "fault": "thermocouple_failure",
+    "seed": 301,
+    "fault_start_s": 74.0,
+    "first_advice_minutes_after_fault_start": 14.2,
+    "first_advice": "Fault Detective advice (3, 3, 0)",
+    "accepted_minutes_after_fault_start": null,
+    "ended_in": "FAULT",
+    "trip_cause": "over-temperature",
+    "minutes_fault_start_to_end": 17.1,
+    "baseline_minutes_fault_start_to_trip": 16.8,
+    "reports": [
+      "fault_report_923.md"
+    ],
+    "events": [
+      [
+        926.9,
+        "Fault Detective advice (3, 3, 0)"
+      ],
+      [
+        1102.9,
+        "end: FAULT over-temperature"
+      ]
+    ]
+  },
+  "thermocouple_failure_seed302": {
+    "fault": "thermocouple_failure",
+    "seed": 302,
+    "fault_start_s": 83.9,
+    "first_advice_minutes_after_fault_start": 15.9,
+    "first_advice": "Fault Detective advice (3, 3, 0)",
+    "accepted_minutes_after_fault_start": null,
+    "ended_in": "FAULT",
+    "trip_cause": "over-temperature",
+    "minutes_fault_start_to_end": 20.1,
+    "baseline_minutes_fault_start_to_trip": 19.7,
+    "reports": [
+      "fault_report_1021.md"
+    ],
+    "events": [
+      [
+        1036.5,
+        "Fault Detective advice (3, 3, 0)"
+      ],
+      [
+        1287.3,
+        "end: FAULT over-temperature"
+      ]
+    ]
+  },
+  "thermocouple_failure_seed303": {
+    "fault": "thermocouple_failure",
+    "seed": 303,
+    "fault_start_s": 64.8,
+    "first_advice_minutes_after_fault_start": 14.8,
+    "first_advice": "Fault Detective advice (3, 3, 0)",
+    "accepted_minutes_after_fault_start": null,
+    "ended_in": "FAULT",
+    "trip_cause": "over-temperature",
+    "minutes_fault_start_to_end": 17.2,
+    "baseline_minutes_fault_start_to_trip": 17.1,
+    "reports": [
+      "fault_report_946.md"
+    ],
+    "events": [
+      [
+        952.8,
+        "Fault Detective advice (3, 3, 0)"
+      ],
+      [
+        1095.3,
+        "end: FAULT over-temperature"
+      ]
+    ]
+  },
+  "thermocouple_drift_seed301": {
+    "fault": "thermocouple_drift",
+    "seed": 301,
+    "fault_start_s": 370.1,
+    "first_advice_minutes_after_fault_start": 1.1,
+    "first_advice": "Fault Detective advice (2, 3, 0)",
+    "accepted_minutes_after_fault_start": null,
+    "ended_in": "FAULT",
+    "trip_cause": "over-temperature",
+    "minutes_fault_start_to_end": 21.8,
+    "baseline_minutes_fault_start_to_trip": 21.8,
+    "reports": [
+      "fault_report_431.md"
+    ],
+    "events": [
+      [
+        370.1,
+        "simulated fault starts: thermocouple_drift"
+      ],
+      [
+        435.2,
+        "Fault Detective advice (2, 3, 0)"
+      ],
+      [
+        894.7,
+        "Fault Detective advice (3, 3, 0)"
+      ],
+      [
+        1678.5,
+        "end: FAULT over-temperature"
+      ]
+    ]
+  },
+  "thermocouple_drift_seed302": {
+    "fault": "thermocouple_drift",
+    "seed": 302,
+    "fault_start_s": 391.1,
+    "first_advice_minutes_after_fault_start": 1.2,
+    "first_advice": "Fault Detective advice (2, 3, 0)",
+    "accepted_minutes_after_fault_start": null,
+    "ended_in": "FAULT",
+    "trip_cause": "over-temperature",
+    "minutes_fault_start_to_end": 21.9,
+    "baseline_minutes_fault_start_to_trip": 21.8,
+    "reports": [
+      "fault_report_458.md"
+    ],
+    "events": [
+      [
+        391.1,
+        "simulated fault starts: thermocouple_drift"
+      ],
+      [
+        461.7,
+        "Fault Detective advice (2, 3, 0)"
+      ],
+      [
+        932.1,
+        "Fault Detective advice (3, 3, 0)"
+      ],
+      [
+        1704.5,
+        "end: FAULT over-temperature"
+      ]
+    ]
+  },
+  "thermocouple_drift_seed303": {
+    "fault": "thermocouple_drift",
+    "seed": 303,
+    "fault_start_s": 351.4,
+    "first_advice_minutes_after_fault_start": 1.2,
+    "first_advice": "Fault Detective advice (2, 3, 0)",
+    "accepted_minutes_after_fault_start": null,
+    "ended_in": "FAULT",
+    "trip_cause": "over-temperature",
+    "minutes_fault_start_to_end": 21.7,
+    "baseline_minutes_fault_start_to_trip": 21.6,
+    "reports": [
+      "fault_report_419.md"
+    ],
+    "events": [
+      [
+        351.4,
+        "simulated fault starts: thermocouple_drift"
+      ],
+      [
+        422.3,
+        "Fault Detective advice (2, 3, 0)"
+      ],
+      [
+        864.8,
+        "Fault Detective advice (3, 3, 0)"
+      ],
+      [
+        1650.7,
+        "end: FAULT over-temperature"
+      ]
+    ]
+  },
+  "bearing_wear_seed301": {
+    "fault": "bearing_wear",
+    "seed": 301,
+    "fault_start_s": 363.1,
+    "first_advice_minutes_after_fault_start": 16.1,
+    "first_advice": "Fault Detective advice (2, 4, 1)",
+    "accepted_minutes_after_fault_start": 17.1,
+    "ended_in": "FAULT",
+    "trip_cause": "fan overcurrent",
+    "minutes_fault_start_to_end": 25.3,
+    "baseline_minutes_fault_start_to_trip": 25.2,
+    "reports": [
+      "fault_report_1323.md"
+    ],
+    "events": [
+      [
+        363.1,
+        "simulated fault starts: bearing_wear"
+      ],
+      [
+        1327.7,
+        "Fault Detective advice (2, 4, 1)"
+      ],
+      [
+        1391.4,
+        "operator acknowledges the advisory alarm and accepts: reduce fan speed"
+      ],
+      [
+        1880.6,
+        "end: FAULT fan overcurrent"
+      ],
+      [
+        1885.4,
+        "Fault Detective advice (0, 0, 0)"
+      ]
+    ]
+  },
+  "contactor_chatter_seed301": {
+    "fault": "contactor_chatter",
+    "seed": 301,
+    "fault_start_s": 364.7,
+    "first_advice_minutes_after_fault_start": 1.3,
+    "first_advice": "Fault Detective advice (3, 5, 3)",
+    "accepted_minutes_after_fault_start": 2.4,
+    "ended_in": "FAULT",
+    "trip_cause": "fan run feedback lost",
+    "minutes_fault_start_to_end": 12.5,
+    "baseline_minutes_fault_start_to_trip": 12.0,
+    "reports": [
+      "fault_report_439.md"
+    ],
+    "events": [
+      [
+        364.7,
+        "simulated fault starts: contactor_chatter"
+      ],
+      [
+        443.2,
+        "Fault Detective advice (3, 5, 3)"
+      ],
+      [
+        506.9,
+        "operator acknowledges the advisory alarm and accepts: controlled stop"
+      ],
+      [
+        1115.9,
+        "end: FAULT fan run feedback lost"
+      ]
+    ]
+  },
+  "contactor_chatter_seed302": {
+    "fault": "contactor_chatter",
+    "seed": 302,
+    "fault_start_s": 350.7,
+    "first_advice_minutes_after_fault_start": 3.0,
+    "first_advice": "Fault Detective advice (3, 5, 3)",
+    "accepted_minutes_after_fault_start": 4.1,
+    "ended_in": "FAULT",
+    "trip_cause": "fan run feedback lost",
+    "minutes_fault_start_to_end": 14.1,
+    "baseline_minutes_fault_start_to_trip": 14.1,
+    "reports": [
+      "fault_report_529.md"
+    ],
+    "events": [
+      [
+        350.7,
+        "simulated fault starts: contactor_chatter"
+      ],
+      [
+        533.6,
+        "Fault Detective advice (3, 5, 3)"
+      ],
+      [
+        598.3,
+        "operator acknowledges the advisory alarm and accepts: controlled stop"
+      ],
+      [
+        1196.8,
+        "end: FAULT fan run feedback lost"
+      ]
+    ]
+  },
+  "contactor_chatter_seed303": {
+    "fault": "contactor_chatter",
+    "seed": 303,
+    "fault_start_s": 348.6,
+    "first_advice_minutes_after_fault_start": 1.1,
+    "first_advice": "Fault Detective advice (3, 5, 3)",
+    "accepted_minutes_after_fault_start": 2.1,
+    "ended_in": "FAULT",
+    "trip_cause": "fan run feedback lost",
+    "minutes_fault_start_to_end": 11.9,
+    "baseline_minutes_fault_start_to_trip": 11.9,
+    "reports": [
+      "fault_report_408.md"
+    ],
+    "events": [
+      [
+        348.6,
+        "simulated fault starts: contactor_chatter"
+      ],
+      [
+        411.7,
+        "Fault Detective advice (3, 5, 3)"
+      ],
+      [
+        475.9,
+        "operator acknowledges the advisory alarm and accepts: controlled stop"
+      ],
+      [
+        1060.6,
+        "end: FAULT fan run feedback lost"
+      ]
+    ]
+  },
+  "sticky_damper_seed301": {
+    "fault": "sticky_damper",
+    "seed": 301,
+    "fault_start_s": 112.3,
+    "first_advice_minutes_after_fault_start": 2.4,
+    "first_advice": "Fault Detective advice (3, 6, 0)",
+    "accepted_minutes_after_fault_start": null,
+    "ended_in": "FAULT",
+    "trip_cause": "damper not following",
+    "minutes_fault_start_to_end": 3.7,
+    "baseline_minutes_fault_start_to_trip": 3.3,
+    "reports": [
+      "fault_report_249.md"
+    ],
+    "events": [
+      [
+        112.3,
+        "simulated fault starts: sticky_damper"
+      ],
+      [
+        253.8,
+        "Fault Detective advice (3, 6, 0)"
+      ],
+      [
+        332.8,
+        "end: FAULT damper not following"
+      ]
+    ]
+  },
+  "sticky_damper_seed302": {
+    "fault": "sticky_damper",
+    "seed": 302,
+    "fault_start_s": 111.8,
+    "first_advice_minutes_after_fault_start": 2.0,
+    "first_advice": "Fault Detective advice (3, 6, 0)",
+    "accepted_minutes_after_fault_start": null,
+    "ended_in": "FAULT",
+    "trip_cause": "damper not following",
+    "minutes_fault_start_to_end": 3.3,
+    "baseline_minutes_fault_start_to_trip": 3.4,
+    "reports": [
+      "fault_report_227.md"
+    ],
+    "events": [
+      [
+        111.8,
+        "simulated fault starts: sticky_damper"
+      ],
+      [
+        229.7,
+        "Fault Detective advice (3, 6, 0)"
+      ],
+      [
+        308.8,
+        "end: FAULT damper not following"
+      ]
+    ]
+  },
+  "sticky_damper_seed303": {
+    "fault": "sticky_damper",
+    "seed": 303,
+    "fault_start_s": 115.7,
+    "first_advice_minutes_after_fault_start": 2.1,
+    "first_advice": "Fault Detective advice (3, 6, 0)",
+    "accepted_minutes_after_fault_start": null,
+    "ended_in": "FAULT",
+    "trip_cause": "damper not following",
+    "minutes_fault_start_to_end": 3.3,
+    "baseline_minutes_fault_start_to_trip": 3.2,
+    "reports": [
+      "fault_report_238.md"
+    ],
+    "events": [
+      [
+        115.7,
+        "simulated fault starts: sticky_damper"
+      ],
+      [
+        240.8,
+        "Fault Detective advice (3, 6, 0)"
+      ],
+      [
+        316.1,
+        "end: FAULT damper not following"
+      ]
+    ]
+  },
+  "chain_desync_seed301": {
+    "fault": "chain_desync",
+    "seed": 301,
+    "fault_start_s": 367.5,
+    "first_advice_minutes_after_fault_start": 1.4,
+    "first_advice": "Fault Detective advice (2, 7, 2)",
+    "accepted_minutes_after_fault_start": 2.5,
+    "ended_in": "FAULT",
+    "trip_cause": "chain speed mismatch",
+    "minutes_fault_start_to_end": 16.4,
+    "baseline_minutes_fault_start_to_trip": 10.8,
+    "reports": [
+      "fault_report_450.md"
+    ],
+    "events": [
+      [
+        367.5,
+        "simulated fault starts: chain_desync"
+      ],
+      [
+        454.0,
+        "Fault Detective advice (2, 7, 2)"
+      ],
+      [
+        518.0,
+        "Fault Detective advice (3, 7, 2)"
+      ],
+      [
+        519.2,
+        "operator acknowledges the advisory alarm and accepts: reduce chain speed"
+      ],
+      [
+        643.3,
+        "Fault Detective advice (2, 7, 2)"
+      ],
+      [
+        696.7,
+        "Fault Detective advice (3, 7, 2)"
+      ],
+      [
+        1349.6,
+        "end: FAULT chain speed mismatch"
+      ]
+    ]
+  },
+  "chain_desync_seed302": {
+    "fault": "chain_desync",
+    "seed": 302,
+    "fault_start_s": 343.0,
+    "first_advice_minutes_after_fault_start": 1.5,
+    "first_advice": "Fault Detective advice (2, 7, 2)",
+    "accepted_minutes_after_fault_start": 2.5,
+    "ended_in": "FAULT",
+    "trip_cause": "chain speed mismatch",
+    "minutes_fault_start_to_end": 16.1,
+    "baseline_minutes_fault_start_to_trip": 10.9,
+    "reports": [
+      "fault_report_427.md"
+    ],
+    "events": [
+      [
+        343.0,
+        "simulated fault starts: chain_desync"
+      ],
+      [
+        431.6,
+        "Fault Detective advice (2, 7, 2)"
+      ],
+      [
+        481.7,
+        "Fault Detective advice (3, 7, 2)"
+      ],
+      [
+        492.9,
+        "operator acknowledges the advisory alarm and accepts: reduce chain speed"
+      ],
+      [
+        616.8,
+        "Fault Detective advice (2, 7, 2)"
+      ],
+      [
+        701.6,
+        "Fault Detective advice (3, 7, 2)"
+      ],
+      [
+        1310.6,
+        "end: FAULT chain speed mismatch"
+      ]
+    ]
+  },
+  "chain_desync_seed303": {
+    "fault": "chain_desync",
+    "seed": 303,
+    "fault_start_s": 349.2,
+    "first_advice_minutes_after_fault_start": 1.6,
+    "first_advice": "Fault Detective advice (2, 7, 2)",
+    "accepted_minutes_after_fault_start": 2.6,
+    "ended_in": "FAULT",
+    "trip_cause": "chain speed mismatch",
+    "minutes_fault_start_to_end": 16.0,
+    "baseline_minutes_fault_start_to_trip": 10.8,
+    "reports": [
+      "fault_report_441.md"
+    ],
+    "events": [
+      [
+        349.2,
+        "simulated fault starts: chain_desync"
+      ],
+      [
+        444.4,
+        "Fault Detective advice (2, 7, 2)"
+      ],
+      [
+        477.6,
+        "Fault Detective advice (3, 7, 2)"
+      ],
+      [
+        506.0,
+        "operator acknowledges the advisory alarm and accepts: reduce chain speed"
+      ],
+      [
+        626.5,
+        "Fault Detective advice (2, 7, 2)"
+      ],
+      [
+        701.6,
+        "Fault Detective advice (3, 7, 2)"
+      ],
+      [
+        1311.1,
+        "end: FAULT chain speed mismatch"
+      ]
+    ]
+  },
+  "burner_valve_stuck_seed301": {
+    "fault": "burner_valve_stuck",
+    "seed": 301,
+    "fault_start_s": 364.5,
+    "first_advice_minutes_after_fault_start": 0.4,
+    "first_advice": "Fault Detective advice (2, 8, 3)",
+    "accepted_minutes_after_fault_start": 1.5,
+    "ended_in": "STOPPED",
+    "trip_cause": null,
+    "minutes_fault_start_to_end": 30.8,
+    "baseline_minutes_fault_start_to_trip": 24.9,
+    "reports": [
+      "fault_report_386.md"
+    ],
+    "events": [
+      [
+        364.5,
+        "simulated fault starts: burner_valve_stuck"
+      ],
+      [
+        389.7,
+        "Fault Detective advice (2, 8, 3)"
+      ],
+      [
+        454.0,
+        "operator acknowledges the advisory alarm and accepts: controlled stop"
+      ],
+      [
+        2213.3,
+        "end: STOPPED "
+      ],
+      [
+        2220.1,
+        "Fault Detective advice (0, 0, 0)"
+      ]
+    ]
+  },
+  "burner_valve_stuck_seed302": {
+    "fault": "burner_valve_stuck",
+    "seed": 302,
+    "fault_start_s": 350.3,
+    "first_advice_minutes_after_fault_start": 0.5,
+    "first_advice": "Fault Detective advice (2, 8, 3)",
+    "accepted_minutes_after_fault_start": 1.5,
+    "ended_in": "STOPPED",
+    "trip_cause": null,
+    "minutes_fault_start_to_end": 31.0,
+    "baseline_minutes_fault_start_to_trip": 25.2,
+    "reports": [
+      "fault_report_373.md"
+    ],
+    "events": [
+      [
+        350.3,
+        "simulated fault starts: burner_valve_stuck"
+      ],
+      [
+        377.3,
+        "Fault Detective advice (2, 8, 3)"
+      ],
+      [
+        441.4,
+        "operator acknowledges the advisory alarm and accepts: controlled stop"
+      ],
+      [
+        2208.3,
+        "end: STOPPED "
+      ],
+      [
+        2217.4,
+        "Fault Detective advice (0, 0, 0)"
+      ]
+    ]
+  },
+  "burner_valve_stuck_seed303": {
+    "fault": "burner_valve_stuck",
+    "seed": 303,
+    "fault_start_s": 348.7,
+    "first_advice_minutes_after_fault_start": 0.3,
+    "first_advice": "Fault Detective advice (2, 8, 3)",
+    "accepted_minutes_after_fault_start": 1.4,
+    "ended_in": "STOPPED",
+    "trip_cause": null,
+    "minutes_fault_start_to_end": 30.6,
+    "baseline_minutes_fault_start_to_trip": 25.1,
+    "reports": [
+      "fault_report_365.md"
+    ],
+    "events": [
+      [
+        348.7,
+        "simulated fault starts: burner_valve_stuck"
+      ],
+      [
+        368.4,
+        "Fault Detective advice (2, 8, 3)"
+      ],
+      [
+        433.4,
+        "operator acknowledges the advisory alarm and accepts: controlled stop"
+      ],
+      [
+        2182.7,
+        "end: STOPPED "
+      ],
+      [
+        2192.0,
+        "Fault Detective advice (0, 0, 0)"
+      ]
+    ]
+  },
+  "bearing_wear_seed302": {
+    "fault": "bearing_wear",
+    "seed": 302,
+    "fault_start_s": 342.5,
+    "first_advice_minutes_after_fault_start": 15.4,
+    "first_advice": "Fault Detective advice (2, 4, 1)",
+    "accepted_minutes_after_fault_start": 16.5,
+    "ended_in": "FAULT",
+    "trip_cause": "fan overcurrent",
+    "minutes_fault_start_to_end": 25.3,
+    "baseline_minutes_fault_start_to_trip": 25.3,
+    "reports": [
+      "fault_report_1261.md"
+    ],
+    "events": [
+      [
+        342.5,
+        "simulated fault starts: bearing_wear"
+      ],
+      [
+        1265.5,
+        "Fault Detective advice (2, 4, 1)"
+      ],
+      [
+        1331.6,
+        "operator acknowledges the advisory alarm and accepts: reduce fan speed"
+      ],
+      [
+        1859.7,
+        "end: FAULT fan overcurrent"
+      ]
+    ]
+  },
+  "bearing_wear_seed303": {
+    "fault": "bearing_wear",
+    "seed": 303,
+    "fault_start_s": 349.4,
+    "first_advice_minutes_after_fault_start": 16.3,
+    "first_advice": "Fault Detective advice (2, 4, 1)",
+    "accepted_minutes_after_fault_start": 17.4,
+    "ended_in": "FAULT",
+    "trip_cause": "fan overcurrent",
+    "minutes_fault_start_to_end": 25.3,
+    "baseline_minutes_fault_start_to_trip": 25.3,
+    "reports": [
+      "fault_report_1325.md"
+    ],
+    "events": [
+      [
+        349.4,
+        "simulated fault starts: bearing_wear"
+      ],
+      [
+        1329.0,
+        "Fault Detective advice (2, 4, 1)"
+      ],
+      [
+        1395.2,
+        "operator acknowledges the advisory alarm and accepts: reduce fan speed"
+      ],
+      [
+        1870.1,
+        "end: FAULT fan overcurrent"
+      ]
+    ]
+  }
+}

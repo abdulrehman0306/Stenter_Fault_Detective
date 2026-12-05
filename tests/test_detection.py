@@ -18,10 +18,11 @@ from twin.machine import new_machine, step_machine
 SAMPLE_S = 1.0
 
 
-def production_run(seed, minutes, faults=None, chain_m_per_min=30.0, damper_move_at_s=None):
+def production_run(seed, minutes, faults=None, chain_m_per_min=30.0, damper_move_at_s=None, firing_move_at_s=None):
     """The twin in steady production, as PLC tags, one row per simulated second.
 
     damper_move_at_s: when given, the damper command goes from 40 % to 60 % then.
+    firing_move_at_s: when given, the burner firing command goes from 50 % to 40 % then.
     """
     state, commands, rng = new_machine(seed=seed, faults=faults)
     state.zone_temp_c = 180.0
@@ -43,6 +44,8 @@ def production_run(seed, minutes, faults=None, chain_m_per_min=30.0, damper_move
             step_machine(state, commands, rng)
         if damper_move_at_s is not None and state.time_s >= damper_move_at_s:
             commands.damper_cmd_pct = 60.0
+        if firing_move_at_s is not None and state.time_s >= firing_move_at_s:
+            commands.burner_firing_cmd_pct = 40.0
         m = state.measured
         t = [m["zone_t1_c"], m["zone_t2_c"], m["zone_t3_c"]]
         rows.append({
@@ -52,6 +55,9 @@ def production_run(seed, minutes, faults=None, chain_m_per_min=30.0, damper_move
             "Fan/RunCommand": commands.fan_run, "Fan/SpeedCommand": commands.fan_speed_cmd_pct,
             "HeatingZone/T1": t[0], "HeatingZone/T2": t[1], "HeatingZone/T3": t[2],
             "HeatingZone/ControlledTemperature": sum(t) / 3, "HeatingZone/BurnerOutput": commands.burner_firing_cmd_pct,
+            "HeatingZone/BurnerFiringCommand": commands.burner_firing_cmd_pct,
+            "HeatingZone/BurnerFiringFeedback": m["burner_firing_fb_pct"],
+            "HeatingZone/BurnerEnable": commands.burner_enable,
             "ExhaustDamper/Position": m["damper_pos_pct"], "ExhaustDamper/Command": commands.damper_cmd_pct,
             "ChainConveyor/LeftSpeed": m["chain_left_m_per_min"], "ChainConveyor/RightSpeed": m["chain_right_m_per_min"],
             "ChainConveyor/RunCommand": commands.chain_run, "Machine/StateName": "RUNNING",
@@ -62,8 +68,9 @@ def production_run(seed, minutes, faults=None, chain_m_per_min=30.0, damper_move
 @pytest.fixture(scope="module")
 def model():
     """Detector trained on healthy runs with seeds 1..4 (two chain speeds)."""
-    healthy = [production_run(seed, 15, chain_m_per_min=speed, damper_move_at_s=move_s) for seed, speed, move_s in
-               [(1, 30.0, 300.0), (2, 35.0, None), (3, 30.0, None), (4, 35.0, 500.0)]]
+    healthy = [production_run(seed, 20, chain_m_per_min=speed, damper_move_at_s=move_s, firing_move_at_s=fire_s)
+               for seed, speed, move_s, fire_s in
+               [(1, 30.0, 300.0, None), (2, 35.0, None, 700.0), (3, 30.0, None, None), (4, 35.0, 500.0, 900.0)]]
     return fit(healthy)
 
 
@@ -143,7 +150,8 @@ def test_damper_speed_cannot_be_learned_without_damper_moves():
 
 
 def test_bands_come_only_from_the_training_runs():
-    quiet = [production_run(5, 10, damper_move_at_s=200.0)]
+    # 15 minutes: the heat balance needs its 10 minute horizon before it gives values
+    quiet = [production_run(5, 15, damper_move_at_s=200.0)]
     model_a = fit_residual_model(quiet)
     model_b = fit_residual_model(quiet)
     assert model_a["bands"] == model_b["bands"]

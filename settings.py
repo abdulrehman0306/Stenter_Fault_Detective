@@ -224,6 +224,13 @@ DAMPER_STICK_SLOWDOWN = 0.5           # at severity 1 the damper moves at half s
 # master, for example through a slipping coupling on the follower drive.
 CHAIN_FOLLOWER_SLIP_PCT_PER_MIN = 0.5
 
+# Burner gas valve stuck open (added in Stage 6): the modulating gas valve
+# sticks and no longer closes below this firing level, so the zone really
+# overheats and all three thermocouples agree. The separate safety shut-off
+# valve still closes when the PLC removes the burner permission or the safety
+# relay cuts it, so a stop or a trip still ends the heating.
+BURNER_VALVE_STUCK_PCT = 70.0         # lowest firing the valve still gives, at severity 1
+
 # ---------------------------------------------------------------------------
 # Stage 4: OPC UA gateway
 #
@@ -252,6 +259,7 @@ ADVICE_COMPONENTS = {
     5: "fan VFD line contactor",
     6: "exhaust damper",
     7: "chain follower drive",
+    8: "burner gas valve",
 }
 ADVICE_SAFE_ACTIONS = {
     0: "none",
@@ -259,3 +267,10 @@ ADVICE_SAFE_ACTIONS = {
     2: "reduce chain speed",
     3: "controlled stop",
 }
+
+# ---------------------------------------------------------------------------
+# Stage 6: what the PLC allows when the operator accepts a suggested safe action.
+# The PLC program holds its own copy of these limits (a test checks they agree).
+# ---------------------------------------------------------------------------
+ADVICE_FAN_MIN_SPEED_PCT = 75.0          # reduced fan speed, % of 50 Hz: still enough air for the burner
+ADVICE_CHAIN_MIN_SPEED_M_PER_MIN = 20.0  # reduced chain speed

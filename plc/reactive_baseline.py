@@ -282,7 +282,9 @@ def load_summaries():
 def main():
     args = sys.argv[1:]
     plot_only = "--plot-only" in args
-    faults = [name for name in args if not name.startswith("--")] or list(FAULT_NAMES)
+    # The six Stage 3 faults. The burner valve fault came in Stage 6 and is run
+    # with detective.runs (whole machine at 10x).
+    faults = [name for name in args if not name.startswith("--")] or list(SCENARIOS)
     unknown = [name for name in faults if name not in SCENARIOS]
     if unknown:
         raise SystemExit(f"unknown fault(s): {unknown}; known: {list(SCENARIOS)}")

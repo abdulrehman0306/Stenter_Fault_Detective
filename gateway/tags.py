@@ -18,7 +18,8 @@ units directly.
 from dataclasses import dataclass
 
 import settings
-from plc.link import STATE_NAMES, TRIP_NAMES
+from plc.link import (ALARMS, MW_ALARM_BASE, PRIORITY_NAMES, SAFE_ACTION_STATUS_NAMES, STATE_NAMES,
+                      TRIP_NAMES)
 
 # Modbus start address of each PLC memory area in OpenPLC's server
 BIT_BASE = 800            # %IX100.0 / %QX100.0 (byte 100 x 8 bits)
@@ -105,7 +106,23 @@ TAGS = [
     Tag("Advice/WarningCodeSeenByPlc", "MW", 24, "Warning code as the PLC read it"),
     Tag("Advice/SuspectedComponentSeenByPlc", "MW", 25, "Component as the PLC read it"),
     Tag("Advice/SafeActionSeenByPlc", "MW", 26, "Safe action as the PLC read it"),
+    Tag("Advice/SafeActionInForce", "MW", 23, "Safe action the PLC applies now (accepted by the operator)"),
+    Tag("Advice/SafeActionStatus", "MW", 27, "What the PLC made of the suggested safe action"),
+
+    # ----- PLC clock (time since the PLC started), used for the alarm time stamps -----
+    Tag("Machine/PlcClockHours", "MW", 28, "PLC clock, whole hours since power-up"),
+    Tag("Machine/PlcClockSeconds", "MW", 29, "PLC clock, seconds within the hour"),
 ]
+
+# ----- Alarms, following the ideas of ISA-18.2: four PLC words each -----
+for _number, (_name, _text, _priority) in ALARMS.items():
+    _base = MW_ALARM_BASE + 4 * (_number - 1)
+    TAGS += [
+        Tag(f"Alarms/{_name}/Status", "MW", _base, f"Alarm {_number} ({_text}): bit 0 active, bit 1 unacknowledged"),
+        Tag(f"Alarms/{_name}/Priority", "MW", _base + 1, "1 low, 2 medium, 3 high"),
+        Tag(f"Alarms/{_name}/SinceHours", "MW", _base + 2, "PLC clock when it last became active, hours"),
+        Tag(f"Alarms/{_name}/SinceSeconds", "MW", _base + 3, "... and seconds within that hour"),
+    ]
 
 # The only tags an OPC UA client may write, with their allowed codes
 ADVICE_TAGS = {
@@ -123,7 +140,23 @@ TEXT_TAGS = [
     ("Advice/WarningText", "Advice/WarningCode", settings.ADVICE_WARNING_CODES),
     ("Advice/SuspectedComponentText", "Advice/SuspectedComponent", settings.ADVICE_COMPONENTS),
     ("Advice/SafeActionText", "Advice/SafeAction", settings.ADVICE_SAFE_ACTIONS),
-]
+    ("Advice/SafeActionInForceText", "Advice/SafeActionInForce", settings.ADVICE_SAFE_ACTIONS),
+    ("Advice/SafeActionStatusText", "Advice/SafeActionStatus", SAFE_ACTION_STATUS_NAMES),
+] + [(f"Alarms/{name}/PriorityText", f"Alarms/{name}/Priority", PRIORITY_NAMES) for name, _, _ in ALARMS.values()]
+
+# Values worked out from other tags, so a client does not need to unpack bits
+# or add up clock words: (path, kind, description, function of the decoded values)
+DERIVED_TAGS = [("Machine/PlcClock", "number", "PLC clock in seconds since power-up",
+                 lambda v: v["Machine/PlcClockHours"] * 3600.0 + v["Machine/PlcClockSeconds"])]
+for _name, _text, _ in ALARMS.values():
+    DERIVED_TAGS += [
+        (f"Alarms/{_name}/Active", "bool", f"{_text}: the condition is present",
+         lambda v, n=_name: bool(v[f"Alarms/{n}/Status"] & 1)),
+        (f"Alarms/{_name}/Unacknowledged", "bool", f"{_text}: not yet acknowledged by the operator",
+         lambda v, n=_name: bool(v[f"Alarms/{n}/Status"] & 2)),
+        (f"Alarms/{_name}/ActiveSince", "number", "PLC clock (s) when it last became active",
+         lambda v, n=_name: v[f"Alarms/{n}/SinceHours"] * 3600.0 + v[f"Alarms/{n}/SinceSeconds"]),
+    ]
 
 
 def signed(raw):
@@ -154,4 +187,6 @@ def decode_all(raw):
     values = {tag.path: decode(tag, raw[tag.area][tag.address]) for tag in TAGS}
     for path, code_path, names in TEXT_TAGS:
         values[path] = names.get(values[code_path], f"unknown code {values[code_path]}")
+    for path, _, _, work_out in DERIVED_TAGS:
+        values[path] = work_out(values)
     return values

@@ -1,6 +1,6 @@
 """Injected faults for the twin. All of them are simulated.
 
-Six faults, each with a start time (simulated seconds) and a severity (0 to 1):
+Seven faults, each with a start time (simulated seconds) and a severity (0 to 1):
 
   thermocouple_failure  the real fault: a bad contact in the hot junction of
                         one thermocouple. Correct when cold, erratic as it
@@ -14,8 +14,11 @@ Six faults, each with a start time (simulated seconds) and a severity (0 to 1):
   sticky_damper         the damper linkage sticks: the damper stops short of
                         its command and moves slowly.
   chain_desync          the follower chain slowly falls behind the master.
+  burner_valve_stuck    the burner's modulating gas valve sticks open, so the
+                        zone really overheats (added in Stage 6, to have a real
+                        over-temperature next to the thermocouple faults).
 
-A fault changes either the physics (bearing, contactor, damper, chain) or
+A fault changes either the physics (bearing, contactor, damper, chain, burner) or
 only what a sensor reports (both thermocouple faults: the zone itself is fine).
 
 The faults draw their random numbers from their own generator, so the sensor
@@ -35,6 +38,7 @@ FAULT_NAMES = (
     "contactor_chatter",
     "sticky_damper",
     "chain_desync",
+    "burner_valve_stuck",
 )
 
 
@@ -151,6 +155,15 @@ def chain_follower_slip_pct(state):
         return 0.0
     elapsed_s, severity = progress
     return severity * settings.CHAIN_FOLLOWER_SLIP_PCT_PER_MIN * elapsed_s / 60.0
+
+
+def burner_valve_min_firing_pct(state):
+    """Lowest firing (%) the stuck gas valve still gives; 0 for a healthy valve."""
+    progress = fault_progress(state.faults, "burner_valve_stuck", state.time_s)
+    if progress is None:
+        return 0.0
+    _, severity = progress
+    return settings.BURNER_VALVE_STUCK_PCT * severity
 
 
 # --------------------------------------------------------------------------

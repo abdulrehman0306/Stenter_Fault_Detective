@@ -12,8 +12,8 @@ import numpy as np
 import settings
 from twin.conveyor import step_conveyor
 from twin.fan import step_fan
-from twin.faults import (FaultState, apply_sensor_faults, chain_follower_slip_pct, damper_stick,
-                         new_fault_state, step_physical_faults)
+from twin.faults import (FaultState, apply_sensor_faults, burner_valve_min_firing_pct, chain_follower_slip_pct,
+                         damper_stick, new_fault_state, step_physical_faults)
 from twin.heating_zone import step_burner, step_damper, step_thermocouples, step_zone_temperature
 from twin.safety_relay import step_safety_relay
 
@@ -96,7 +96,8 @@ def step_machine(state, commands, rng, dt_s=settings.TIME_STEP_S):
     # The fan VFD needs its supply (line contactor) and no safe torque off.
     fan_drive_powered = state.safety_relay_ok and state.line_contactor_closed
     step_fan(state, commands, state.zone_temp_c, dt_s, drive_enabled=fan_drive_powered)
-    step_burner(state, commands, dt_s, gas_valve_powered=state.safety_relay_ok)
+    step_burner(state, commands, dt_s, gas_valve_powered=state.safety_relay_ok,
+                stuck_min_pct=burner_valve_min_firing_pct(state))
     stick_band_pct, damper_rate_factor = damper_stick(state)
     step_damper(state, commands, dt_s, stick_band_pct, damper_rate_factor)
     step_conveyor(state, commands, dt_s, drives_enabled=state.safety_relay_ok,

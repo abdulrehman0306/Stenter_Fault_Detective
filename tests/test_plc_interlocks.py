@@ -16,7 +16,7 @@ import pytest
 
 import settings
 from plc import stack as docker_stack
-from plc.link import PlantLink
+from plc.link import MW_ADVICE, PlantLink
 
 pytestmark = pytest.mark.plc
 
@@ -97,8 +97,13 @@ class StateLog:
 def stack():
     if docker_stack.docker_command() is None or compose("version").returncode != 0:
         pytest.skip("Docker is not available")
-    result = compose("up", "-d", "--build", "--force-recreate")
+    # Twin and PLC only. The OPC UA gateway owns the advice words: it writes its
+    # own advice again whenever the PLC's echo differs, so with it running a test
+    # could not write advice straight into the PLC (tests/test_gateway_live.py
+    # tests the advice path through the gateway).
+    result = compose("up", "-d", "--build", "--force-recreate", "twin", "plc")
     assert result.returncode == 0, result.stderr
+    compose("stop", "gateway")
 
     link = docker_stack.wait_until_ready(60)
     if link is None:
@@ -116,6 +121,9 @@ def clean_shop_floor(link):
     link.press_estop(False)
     link.open_door(False)
     link.press_safety_reset()
+    link.write_advice(0, 0, 0)
+    link.end_advice_action()
+    link.acknowledge_alarm()
 
 
 def bring_to(link, target_state):
@@ -369,6 +377,145 @@ def test_hardwired_estop_works_while_the_plc_program_is_stopped(stack):
 
     # Back from the freeze, the PLC sees the e-stop and trips too.
     assert_trip(link, trip_code=1, within_s=3)
+
+
+# --------------------------------------------------------------------------
+# Stage 6: alarms (following the ideas of ISA-18.2) and advice handling
+# --------------------------------------------------------------------------
+
+DOOR_ALARM, ADVICE_ALARM = 2, 11
+FAN_REDUCED, CHAIN_REDUCED, CONTROLLED_STOP = 1, 2, 3
+WAITING_FOR_OPERATOR, IN_FORCE, NOT_ALLOWED = 1, 2, 3
+
+
+def test_alarm_has_priority_time_stamp_and_needs_acknowledgement(stack):
+    link, _ = stack
+    bring_to(link, STARTING)
+    clock_before_s = link.plc_clock_s()
+    link.open_door(True)
+    assert_trip(link, trip_code=2, within_s=2)
+    alarm = link.alarms()[DOOR_ALARM]
+    assert alarm["active"] and alarm["unacknowledged"] and alarm["priority"] == 3
+    assert clock_before_s <= alarm["since_s"] <= link.plc_clock_s()
+
+    # The door is closed again: no longer active, but it stays in the list
+    # until the operator has seen it (acknowledged).
+    link.open_door(False)
+    time.sleep(0.5)
+    alarm = link.alarms()[DOOR_ALARM]
+    assert not alarm["active"] and alarm["unacknowledged"]
+    link.acknowledge_alarm(DOOR_ALARM)
+    time.sleep(0.3)
+    alarm = link.alarms()[DOOR_ALARM]
+    assert not alarm["active"] and not alarm["unacknowledged"]
+
+
+def test_plc_clock_runs_with_the_machine(stack):
+    link, _ = stack
+    start_s = link.plc_clock_s()
+    time.sleep(2.0)
+    # This stack runs the PLC in real time (only the twin is faster), so its
+    # clock gains about 2 s in 2 real seconds (whole seconds, so 1 to 3).
+    assert 1 <= link.plc_clock_s() - start_s <= 3
+
+
+def test_advice_is_a_low_priority_alarm_and_waits_for_the_operator(stack):
+    link, _ = stack
+    bring_to(link, RUNNING)
+    fan_before_pct, _ = link.speed_commands()
+    link.write_advice(2, 4, FAN_REDUCED)            # warning, fan motor bearing, reduce fan speed
+    time.sleep(0.5)
+    alarm = link.alarms()[ADVICE_ALARM]
+    assert alarm["active"] and alarm["priority"] == 1
+    assert link.safe_action() == (0, WAITING_FOR_OPERATOR)
+    assert link.speed_commands()[0] == fan_before_pct      # nothing changes by itself
+
+    link.accept_advice()
+    time.sleep(0.5)
+    assert link.safe_action() == (FAN_REDUCED, IN_FORCE)
+    assert link.speed_commands()[0] == settings.ADVICE_FAN_MIN_SPEED_PCT
+    assert link.plc_status()["state"] == RUNNING
+
+    link.end_advice_action()
+    time.sleep(0.5)
+    assert link.safe_action()[0] == 0
+    assert link.speed_commands()[0] == fan_before_pct
+
+
+def test_chain_speed_is_lowered_only_to_the_plc_limit(stack):
+    link, _ = stack
+    bring_to(link, RUNNING)
+    link.write_advice(2, 7, CHAIN_REDUCED)
+    link.accept_advice()
+    time.sleep(0.5)
+    assert link.safe_action() == (CHAIN_REDUCED, IN_FORCE)
+    assert link.speed_commands()[1] == settings.ADVICE_CHAIN_MIN_SPEED_M_PER_MIN
+
+
+def test_a_safe_action_that_does_not_fit_the_state_is_refused(stack):
+    link, _ = stack
+    bring_to(link, STARTING)
+    link.write_advice(2, 7, CHAIN_REDUCED)          # the chain does not run while heating up
+    time.sleep(0.5)
+    assert link.safe_action() == (0, NOT_ALLOWED)
+    link.accept_advice()
+    time.sleep(0.5)
+    assert link.safe_action() == (0, NOT_ALLOWED)
+    assert stays_in(link, STARTING, 1)
+
+
+def test_unknown_advice_codes_are_ignored(stack):
+    link, _ = stack
+    bring_to(link, RUNNING)
+    link.write_advice(7, 99, 5)                     # nonsense, as a broken client might write
+    link.accept_advice()
+    time.sleep(0.5)
+    assert not link.alarms()[ADVICE_ALARM]["active"]
+    assert link.safe_action() == (0, 0)
+    assert link.plc_status()["state"] == RUNNING
+
+
+def test_accepted_controlled_stop_is_a_normal_stop(stack):
+    link, _ = stack
+    bring_to(link, RUNNING)
+    link.write_advice(3, 8, CONTROLLED_STOP)        # trip expected soon, burner gas valve
+    link.accept_advice()
+    status = link.wait_for(lambda s: s["state"] == STOPPING, 3)
+    assert status is not None and not status["burner_enable"] and status["fan_run_cmd"]
+
+
+# The advice that could do the most harm, accepted by the operator, and
+# nonsense values that skip the gateway's checks.
+ADVICE_CASES = [
+    ("fan reduced", (3, 4, FAN_REDUCED)),
+    ("chain reduced", (3, 7, CHAIN_REDUCED)),
+    ("controlled stop given", (3, 8, CONTROLLED_STOP)),
+    ("nonsense values", (32767, -1, 32767)),
+]
+# Interlocks provoked by forcing an input: (name, input, value, trip code)
+FORCED_TRIPS = [
+    ("over-temperature", "zone_t3_c", settings.ZONE_OVERTEMP_TRIP_C + 0.5, 4),
+    ("fan overcurrent", "fan_current_a", TRIP_A + 0.5, 3),
+    ("chain mismatch", "chain_right_m_per_min", 0.0, 5),
+]
+
+
+@pytest.mark.parametrize("case_name, advice", ADVICE_CASES, ids=[case[0] for case in ADVICE_CASES])
+@pytest.mark.parametrize("trip_name, name, value, trip_code", FORCED_TRIPS, ids=[trip[0] for trip in FORCED_TRIPS])
+def test_no_advice_can_block_an_interlock(stack, case_name, advice, trip_name, name, value, trip_code):
+    link, _ = stack
+    if trip_name == "chain mismatch" and case_name == "controlled stop given":
+        pytest.skip("after a stop the chain is off, so there is no chain mismatch to provoke")
+    bring_to(link, RUNNING)
+    link.write_advice(*advice)
+    link.accept_advice()
+    time.sleep(0.5)
+    # The advice really is in the PLC, and an allowed action really is in force
+    assert link.read_mw(MW_ADVICE, 3) == list(advice)
+    if case_name != "nonsense values":
+        assert link.safe_action()[0] == advice[2]
+    link.force_input(name, value)
+    assert_trip(link, trip_code=trip_code, within_s=5)
 
 
 def test_states_only_changed_along_allowed_transitions(stack):

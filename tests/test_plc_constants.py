@@ -57,6 +57,11 @@ PAIRS = [
     ("FIELD_COMMS_TIMEOUT", settings.FIELD_COMMS_TIMEOUT_S),
     ("ZONE_PI_GAIN_PCT_PER_K", settings.ZONE_PI_GAIN_PCT_PER_K),
     ("ZONE_PI_INTEGRAL_TIME_S", settings.ZONE_PI_INTEGRAL_TIME_S),
+    ("ADVICE_FAN_MIN_SPEED_PCT", settings.ADVICE_FAN_MIN_SPEED_PCT),
+    ("ADVICE_CHAIN_MIN_SPEED_M_PER_MIN", settings.ADVICE_CHAIN_MIN_SPEED_M_PER_MIN),
+    ("ADVICE_MAX_WARNING_CODE", max(settings.ADVICE_WARNING_CODES)),
+    ("ADVICE_MAX_COMPONENT", max(settings.ADVICE_COMPONENTS)),
+    ("ADVICE_MAX_SAFE_ACTION", max(settings.ADVICE_SAFE_ACTIONS)),
 ]
 
 
@@ -69,3 +74,13 @@ def test_pi_cycle_time_matches_the_task_interval():
     program = PLC_PROGRAM.read_text()
     interval_ms = int(re.search(r"INTERVAL\s*:=\s*T#(\d+)ms", program).group(1))
     assert plc_constants()["CYCLE_TIME_S"] == pytest.approx(interval_ms / 1000.0)
+    assert plc_constants()["CYCLE_TIME_MS"] == interval_ms        # the PLC clock counts the same scans
+
+
+def test_alarm_priorities_in_the_plc_match_the_alarm_list():
+    """Each alarm call in section 7 sets the priority that plc/link.py (and so OPC UA) names."""
+    from plc.link import ALARMS
+    program = PLC_PROGRAM.read_text()
+    levels = {"PRIORITY_LOW": 1, "PRIORITY_MEDIUM": 2, "PRIORITY_HIGH": 3}
+    found = re.findall(r"alarm_(\w+)_priority := (PRIORITY_\w+);", program)
+    assert [levels[level] for _, level in found] == [priority for _, _, priority in ALARMS.values()]

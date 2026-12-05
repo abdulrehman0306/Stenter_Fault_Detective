@@ -61,6 +61,8 @@ services:
     environment:
       GATEWAY_PLC_HOST: 172.30.0.20
       GATEWAY_PLC_PORT: "502"
+      # Real seconds between PLC reads (default 0.2); smaller with a faster simulated clock
+      GATEWAY_POLL_INTERVAL_S: ${GATEWAY_POLL_INTERVAL_S:-0.2}
       OPCUA_ENDPOINT_HOST: localhost
       OPCUA_ADVICE_USER: ${OPCUA_ADVICE_USER:-fault_detective}
       # Empty password = nobody can write advice (safe default without a .env)

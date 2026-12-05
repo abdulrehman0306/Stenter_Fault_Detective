@@ -36,7 +36,7 @@ async def start_fake_plc():
     device = SimDevice(DEVICE, simdata=(
         [SimData(0, count=1000, values=0, datatype=DataType.BITS)],         # coils (%QX at 800+)
         [SimData(0, count=1000, values=0, datatype=DataType.BITS)],         # discrete inputs (%IX at 800+)
-        [SimData(0, count=1100, values=0, datatype=DataType.REGISTERS)],    # holding (%QW, %MW at 1024+)
+        [SimData(0, count=1200, values=0, datatype=DataType.REGISTERS)],    # holding (%QW, %MW at 1024+)
         [SimData(0, count=200, values=0, datatype=DataType.REGISTERS)],     # input registers (%IW)
     ))
     port = free_port()
@@ -156,7 +156,7 @@ def test_wrong_password_is_refused(tmp_path):
 def test_advice_is_forwarded_and_nothing_else_is_written(tmp_path):
     async def test(rig):
         await asyncio.sleep(0.3)
-        holding_before = await rig.get_plc(HOLDING_REGISTERS_FC, 0, 1100)
+        holding_before = await rig.get_plc(HOLDING_REGISTERS_FC, 0, 1200)
         coils_before = await rig.get_plc(COILS_FC, 0, 1000)
 
         client = Client(rig.url)
@@ -180,8 +180,8 @@ def test_advice_is_forwarded_and_nothing_else_is_written(tmp_path):
             assert await (await node(client, "Advice/SafeAction")).read_value() == 1
 
         # Only %MW20..%MW22 changed in the PLC
-        holding_after = await rig.get_plc(HOLDING_REGISTERS_FC, 0, 1100)
-        changed = [address for address in range(1100) if holding_after[address] != holding_before[address]]
+        holding_after = await rig.get_plc(HOLDING_REGISTERS_FC, 0, 1200)
+        changed = [address for address in range(1200) if holding_after[address] != holding_before[address]]
         assert changed == [1044, 1045, 1046]
         assert holding_after[1044:1047] == [2, 3, 1]
         assert await rig.get_plc(COILS_FC, 0, 1000) == coils_before

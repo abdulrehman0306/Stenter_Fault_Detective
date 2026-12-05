@@ -58,7 +58,7 @@ def evaluate_healthy(runs, model):
     return rows
 
 
-def evaluate_faults(runs, model):
+def evaluate_faults(runs, model, out_dir=RESULTS_DIR):
     rows = []
     for summary, run in runs:
         result = detect(run, model)
@@ -84,7 +84,7 @@ def evaluate_faults(runs, model):
             else:
                 row[f"{key}_minutes_before_trip"] = None
         rows.append(row)
-        plot_fault_run(summary, run, result, row, model)
+        plot_fault_run(summary, run, result, row, model, out_dir)
     return rows
 
 
@@ -99,6 +99,7 @@ CLUE_SIGNALS = {
     "contactor_chatter": ("Fan speed (rpm)", ["Fan/SpeedFeedback"]),
     "sticky_damper": ("Damper (%)", ["ExhaustDamper/Command", "ExhaustDamper/Position"]),
     "chain_desync": ("Chain speed (m/min)", ["ChainConveyor/LeftSpeed", "ChainConveyor/RightSpeed"]),
+    "burner_valve_stuck": ("Burner firing (%)", ["HeatingZone/BurnerFiringCommand", "HeatingZone/BurnerFiringFeedback"]),
 }
 CLUE_RESIDUALS = {
     "thermocouple_failure": "T3 jumpiness",
@@ -107,6 +108,7 @@ CLUE_RESIDUALS = {
     "contactor_chatter": "fan speed dips",
     "sticky_damper": "damper position vs actuator model",
     "chain_desync": "chain follower vs master",
+    "burner_valve_stuck": "burner firing vs command",
 }
 
 FAULT_PARTS = {
@@ -116,10 +118,11 @@ FAULT_PARTS = {
     "contactor_chatter": "fan",
     "sticky_damper": "damper",
     "chain_desync": "chain",
+    "burner_valve_stuck": "heating zone",
 }
 
 
-def plot_fault_run(summary, run, result, row, model):
+def plot_fault_run(summary, run, result, row, model, out_dir=RESULTS_DIR):
     fault = summary["name"]
     x0 = summary["fault_start_s"]
     fig, axes = plt.subplots(3, 1, figsize=(11, 8), sharex=True, gridspec_kw={"height_ratios": [1.2, 1, 0.7]})
@@ -171,7 +174,7 @@ def plot_fault_run(summary, run, result, row, model):
         axes[0].text(mark_x, 1.02 + 0.09 * i, f" {text}", transform=axes[0].get_xaxis_transform(), color=TEXT_GREY,
                      fontsize=8, va="bottom")
     fig.tight_layout()
-    fig.savefig(RESULTS_DIR / f"detect_{fault}_seed{summary['seed']}.png", dpi=110)
+    fig.savefig(out_dir / f"detect_{fault}_seed{summary['seed']}.png", dpi=110)
     plt.close(fig)
 
 

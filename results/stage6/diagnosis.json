@@ -1,0 +1,1103 @@
+{
+  "training_runs": 8,
+  "heat_balance": {
+    "burner": 0.0016381481704176358,
+    "fan": 0.0050904789506783996,
+    "walls": 6.189519628362286e-05,
+    "damper": 5.5533295596156295e-06,
+    "chain": 9.12062352051266e-06
+  },
+  "burner_lag_s": 9.0,
+  "bands": {
+    "T1 vs other thermocouples": [
+      -1.0,
+      2.2555555555555458
+    ],
+    "T2 vs other thermocouples": [
+      -2.5,
+      0.9000000000000021
+    ],
+    "T3 vs other thermocouples": [
+      -1.0,
+      1.2666666666666515
+    ],
+    "T1 jumpiness": [
+      -0.4999999999999975,
+      1.106376374615886
+    ],
+    "T2 jumpiness": [
+      -0.4422649730810376,
+      1.4192388155425122
+    ],
+    "T3 jumpiness": [
+      -0.5,
+      0.9760952285695234
+    ],
+    "fan current vs fan law": [
+      -0.4485883969976673,
+      0.3987395930987179
+    ],
+    "fan speed dips": [
+      -34.0,
+      20.0
+    ],
+    "damper position vs actuator model": [
+      -3.8818181818183533,
+      3.727272727268314
+    ],
+    "chain follower vs master": [
+      -0.5227141502435217,
+      0.3062033285230432
+    ],
+    "T1 vs heat balance": [
+      -3.1815505161245596,
+      4.799483121830036
+    ],
+    "T2 vs heat balance": [
+      -4.670439405013468,
+      3.016372382258737
+    ],
+    "T3 vs heat balance": [
+      -3.8482171827911884,
+      4.043927566274476
+    ],
+    "burner firing vs command": [
+      -3.6184251398868508,
+      4.3145486928829655
+    ]
+  },
+  "healthy_training_runs": [
+    {
+      "seed": 101,
+      "operating_hours": 1.26,
+      "false_alarms": 0,
+      "first_clues": []
+    },
+    {
+      "seed": 102,
+      "operating_hours": 1.07,
+      "false_alarms": 0,
+      "first_clues": []
+    },
+    {
+      "seed": 103,
+      "operating_hours": 1.31,
+      "false_alarms": 0,
+      "first_clues": []
+    },
+    {
+      "seed": 104,
+      "operating_hours": 1.38,
+      "false_alarms": 0,
+      "first_clues": []
+    },
+    {
+      "seed": 105,
+      "operating_hours": 1.29,
+      "false_alarms": 0,
+      "first_clues": []
+    },
+    {
+      "seed": 106,
+      "operating_hours": 1.38,
+      "false_alarms": 0,
+      "first_clues": []
+    },
+    {
+      "seed": 107,
+      "operating_hours": 1.06,
+      "false_alarms": 0,
+      "first_clues": []
+    },
+    {
+      "seed": 108,
+      "operating_hours": 1.1,
+      "false_alarms": 0,
+      "first_clues": []
+    }
+  ],
+  "healthy_test_runs": [
+    {
+      "seed": 201,
+      "operating_hours": 1.03,
+      "false_alarms": 0,
+      "first_clues": []
+    },
+    {
+      "seed": 202,
+      "operating_hours": 1.37,
+      "false_alarms": 0,
+      "first_clues": []
+    },
+    {
+      "seed": 203,
+      "operating_hours": 1.11,
+      "false_alarms": 0,
+      "first_clues": []
+    },
+    {
+      "seed": 204,
+      "operating_hours": 0.98,
+      "false_alarms": 0,
+      "first_clues": []
+    },
+    {
+      "seed": 205,
+      "operating_hours": 1.08,
+      "false_alarms": 0,
+      "first_clues": []
+    },
+    {
+      "seed": 206,
+      "operating_hours": 1.02,
+      "false_alarms": 0,
+      "first_clues": []
+    },
+    {
+      "seed": 207,
+      "operating_hours": 1.34,
+      "false_alarms": 0,
+      "first_clues": []
+    },
+    {
+      "seed": 208,
+      "operating_hours": 1.1,
+      "false_alarms": 0,
+      "first_clues": []
+    }
+  ],
+  "healthy_test_summary": {
+    "runs": 8,
+    "operating_hours": 9.0,
+    "false_alarm_episodes": 0,
+    "runs_with_a_false_alarm": 0
+  },
+  "fault_runs": [
+    {
+      "fault": "thermocouple_failure",
+      "seed": 301,
+      "plc_trip_cause": "over-temperature",
+      "minutes_fault_start_to_trip": 16.8,
+      "false_alarms_before_fault": 0,
+      "warned": true,
+      "minutes_warning_before_trip": 2.8,
+      "minutes_fault_start_to_warning": 14.0,
+      "first_clue": "T3 jumpiness",
+      "first_method": "physics residual",
+      "residuals_minutes_before_trip": 2.8,
+      "residuals_clue": "T3 jumpiness",
+      "anomaly_model_minutes_before_trip": 2.6,
+      "anomaly_model_clue": "unusual heating zone: thermocouple spread variation"
+    },
+    {
+      "fault": "thermocouple_failure",
+      "seed": 302,
+      "plc_trip_cause": "over-temperature",
+      "minutes_fault_start_to_trip": 19.7,
+      "false_alarms_before_fault": 0,
+      "warned": true,
+      "minutes_warning_before_trip": 5.2,
+      "minutes_fault_start_to_warning": 14.5,
+      "first_clue": "T3 jumpiness",
+      "first_method": "physics residual",
+      "residuals_minutes_before_trip": 5.2,
+      "residuals_clue": "T3 jumpiness",
+      "anomaly_model_minutes_before_trip": 5.0,
+      "anomaly_model_clue": "unusual heating zone: thermocouple spread variation"
+    },
+    {
+      "fault": "thermocouple_failure",
+      "seed": 303,
+      "plc_trip_cause": "over-temperature",
+      "minutes_fault_start_to_trip": 17.1,
+      "false_alarms_before_fault": 0,
+      "warned": true,
+      "minutes_warning_before_trip": 2.9,
+      "minutes_fault_start_to_warning": 14.3,
+      "first_clue": "unusual heating zone: thermocouple spread variation",
+      "first_method": "anomaly model",
+      "residuals_minutes_before_trip": 2.8,
+      "residuals_clue": "T3 jumpiness",
+      "anomaly_model_minutes_before_trip": 2.9,
+      "anomaly_model_clue": "unusual heating zone: thermocouple spread variation"
+    },
+    {
+      "fault": "thermocouple_drift",
+      "seed": 301,
+      "plc_trip_cause": "over-temperature",
+      "minutes_fault_start_to_trip": 21.8,
+      "false_alarms_before_fault": 0,
+      "warned": true,
+      "minutes_warning_before_trip": 20.8,
+      "minutes_fault_start_to_warning": 1.0,
+      "first_clue": "T3 vs other thermocouples",
+      "first_method": "physics residual",
+      "residuals_minutes_before_trip": 20.8,
+      "residuals_clue": "T3 vs other thermocouples",
+      "anomaly_model_minutes_before_trip": 20.3,
+      "anomaly_model_clue": "unusual heating zone: thermocouple spread variation"
+    },
+    {
+      "fault": "thermocouple_drift",
+      "seed": 302,
+      "plc_trip_cause": "over-temperature",
+      "minutes_fault_start_to_trip": 21.8,
+      "false_alarms_before_fault": 0,
+      "warned": true,
+      "minutes_warning_before_trip": 20.8,
+      "minutes_fault_start_to_warning": 1.0,
+      "first_clue": "T3 vs other thermocouples",
+      "first_method": "physics residual",
+      "residuals_minutes_before_trip": 20.8,
+      "residuals_clue": "T3 vs other thermocouples",
+      "anomaly_model_minutes_before_trip": 20.4,
+      "anomaly_model_clue": "unusual heating zone: thermocouple spread variation"
+    },
+    {
+      "fault": "thermocouple_drift",
+      "seed": 303,
+      "plc_trip_cause": "over-temperature",
+      "minutes_fault_start_to_trip": 21.6,
+      "false_alarms_before_fault": 0,
+      "warned": true,
+      "minutes_warning_before_trip": 20.5,
+      "minutes_fault_start_to_warning": 1.1,
+      "first_clue": "T3 vs other thermocouples",
+      "first_method": "physics residual",
+      "residuals_minutes_before_trip": 20.5,
+      "residuals_clue": "T3 vs other thermocouples",
+      "anomaly_model_minutes_before_trip": 20.2,
+      "anomaly_model_clue": "unusual heating zone: thermocouple spread variation"
+    },
+    {
+      "fault": "bearing_wear",
+      "seed": 301,
+      "plc_trip_cause": "fan overcurrent",
+      "minutes_fault_start_to_trip": 25.2,
+      "false_alarms_before_fault": 0,
+      "warned": true,
+      "minutes_warning_before_trip": 9.4,
+      "minutes_fault_start_to_warning": 15.8,
+      "first_clue": "fan current vs fan law",
+      "first_method": "physics residual",
+      "residuals_minutes_before_trip": 9.4,
+      "residuals_clue": "fan current vs fan law",
+      "anomaly_model_minutes_before_trip": null
+    },
+    {
+      "fault": "bearing_wear",
+      "seed": 302,
+      "plc_trip_cause": "fan overcurrent",
+      "minutes_fault_start_to_trip": 25.3,
+      "false_alarms_before_fault": 0,
+      "warned": true,
+      "minutes_warning_before_trip": 9.9,
+      "minutes_fault_start_to_warning": 15.4,
+      "first_clue": "fan current vs fan law",
+      "first_method": "physics residual",
+      "residuals_minutes_before_trip": 9.9,
+      "residuals_clue": "fan current vs fan law",
+      "anomaly_model_minutes_before_trip": null
+    },
+    {
+      "fault": "bearing_wear",
+      "seed": 303,
+      "plc_trip_cause": "fan overcurrent",
+      "minutes_fault_start_to_trip": 25.3,
+      "false_alarms_before_fault": 0,
+      "warned": true,
+      "minutes_warning_before_trip": 9.5,
+      "minutes_fault_start_to_warning": 15.8,
+      "first_clue": "fan current vs fan law",
+      "first_method": "physics residual",
+      "residuals_minutes_before_trip": 9.5,
+      "residuals_clue": "fan current vs fan law",
+      "anomaly_model_minutes_before_trip": null
+    },
+    {
+      "fault": "contactor_chatter",
+      "seed": 301,
+      "plc_trip_cause": "fan run feedback lost",
+      "minutes_fault_start_to_trip": 12.0,
+      "false_alarms_before_fault": 0,
+      "warned": true,
+      "minutes_warning_before_trip": 10.1,
+      "minutes_fault_start_to_warning": 1.9,
+      "first_clue": "burner firing vs command",
+      "first_method": "physics residual",
+      "residuals_minutes_before_trip": 10.1,
+      "residuals_clue": "burner firing vs command",
+      "anomaly_model_minutes_before_trip": null
+    },
+    {
+      "fault": "contactor_chatter",
+      "seed": 302,
+      "plc_trip_cause": "fan run feedback lost",
+      "minutes_fault_start_to_trip": 14.1,
+      "false_alarms_before_fault": 0,
+      "warned": true,
+      "minutes_warning_before_trip": 10.5,
+      "minutes_fault_start_to_warning": 3.5,
+      "first_clue": "fan speed dips",
+      "first_method": "physics residual",
+      "residuals_minutes_before_trip": 10.5,
+      "residuals_clue": "fan speed dips",
+      "anomaly_model_minutes_before_trip": null
+    },
+    {
+      "fault": "contactor_chatter",
+      "seed": 303,
+      "plc_trip_cause": "fan run feedback lost",
+      "minutes_fault_start_to_trip": 11.9,
+      "false_alarms_before_fault": 0,
+      "warned": true,
+      "minutes_warning_before_trip": 11.0,
+      "minutes_fault_start_to_warning": 0.9,
+      "first_clue": "burner firing vs command",
+      "first_method": "physics residual",
+      "residuals_minutes_before_trip": 11.0,
+      "residuals_clue": "burner firing vs command",
+      "anomaly_model_minutes_before_trip": null
+    },
+    {
+      "fault": "sticky_damper",
+      "seed": 301,
+      "plc_trip_cause": "damper not following",
+      "minutes_fault_start_to_trip": 3.3,
+      "false_alarms_before_fault": 0,
+      "warned": true,
+      "minutes_warning_before_trip": 1.4,
+      "minutes_fault_start_to_warning": 2.0,
+      "first_clue": "damper position vs actuator model",
+      "first_method": "physics residual",
+      "residuals_minutes_before_trip": 1.4,
+      "residuals_clue": "damper position vs actuator model",
+      "anomaly_model_minutes_before_trip": null
+    },
+    {
+      "fault": "sticky_damper",
+      "seed": 302,
+      "plc_trip_cause": "damper not following",
+      "minutes_fault_start_to_trip": 3.4,
+      "false_alarms_before_fault": 0,
+      "warned": true,
+      "minutes_warning_before_trip": 1.4,
+      "minutes_fault_start_to_warning": 2.0,
+      "first_clue": "damper position vs actuator model",
+      "first_method": "physics residual",
+      "residuals_minutes_before_trip": 1.4,
+      "residuals_clue": "damper position vs actuator model",
+      "anomaly_model_minutes_before_trip": null
+    },
+    {
+      "fault": "sticky_damper",
+      "seed": 303,
+      "plc_trip_cause": "damper not following",
+      "minutes_fault_start_to_trip": 3.2,
+      "false_alarms_before_fault": 0,
+      "warned": true,
+      "minutes_warning_before_trip": 1.4,
+      "minutes_fault_start_to_warning": 1.8,
+      "first_clue": "damper position vs actuator model",
+      "first_method": "physics residual",
+      "residuals_minutes_before_trip": 1.4,
+      "residuals_clue": "damper position vs actuator model",
+      "anomaly_model_minutes_before_trip": null
+    },
+    {
+      "fault": "chain_desync",
+      "seed": 301,
+      "plc_trip_cause": "chain speed mismatch",
+      "minutes_fault_start_to_trip": 10.8,
+      "false_alarms_before_fault": 0,
+      "warned": true,
+      "minutes_warning_before_trip": 9.6,
+      "minutes_fault_start_to_warning": 1.2,
+      "first_clue": "chain follower vs master",
+      "first_method": "physics residual",
+      "residuals_minutes_before_trip": 9.6,
+      "residuals_clue": "chain follower vs master",
+      "anomaly_model_minutes_before_trip": null
+    },
+    {
+      "fault": "chain_desync",
+      "seed": 302,
+      "plc_trip_cause": "chain speed mismatch",
+      "minutes_fault_start_to_trip": 10.9,
+      "false_alarms_before_fault": 0,
+      "warned": true,
+      "minutes_warning_before_trip": 9.5,
+      "minutes_fault_start_to_warning": 1.3,
+      "first_clue": "chain follower vs master",
+      "first_method": "physics residual",
+      "residuals_minutes_before_trip": 9.5,
+      "residuals_clue": "chain follower vs master",
+      "anomaly_model_minutes_before_trip": null
+    },
+    {
+      "fault": "chain_desync",
+      "seed": 303,
+      "plc_trip_cause": "chain speed mismatch",
+      "minutes_fault_start_to_trip": 10.8,
+      "false_alarms_before_fault": 0,
+      "warned": true,
+      "minutes_warning_before_trip": 9.5,
+      "minutes_fault_start_to_warning": 1.3,
+      "first_clue": "chain follower vs master",
+      "first_method": "physics residual",
+      "residuals_minutes_before_trip": 9.5,
+      "residuals_clue": "chain follower vs master",
+      "anomaly_model_minutes_before_trip": null
+    },
+    {
+      "fault": "burner_valve_stuck",
+      "seed": 301,
+      "plc_trip_cause": "over-temperature",
+      "minutes_fault_start_to_trip": 24.9,
+      "false_alarms_before_fault": 0,
+      "warned": true,
+      "minutes_warning_before_trip": 24.6,
+      "minutes_fault_start_to_warning": 0.3,
+      "first_clue": "burner firing vs command",
+      "first_method": "physics residual",
+      "residuals_minutes_before_trip": 24.6,
+      "residuals_clue": "burner firing vs command",
+      "anomaly_model_minutes_before_trip": null
+    },
+    {
+      "fault": "burner_valve_stuck",
+      "seed": 302,
+      "plc_trip_cause": "over-temperature",
+      "minutes_fault_start_to_trip": 25.2,
+      "false_alarms_before_fault": 0,
+      "warned": true,
+      "minutes_warning_before_trip": 24.9,
+      "minutes_fault_start_to_warning": 0.3,
+      "first_clue": "burner firing vs command",
+      "first_method": "physics residual",
+      "residuals_minutes_before_trip": 24.9,
+      "residuals_clue": "burner firing vs command",
+      "anomaly_model_minutes_before_trip": null
+    },
+    {
+      "fault": "burner_valve_stuck",
+      "seed": 303,
+      "plc_trip_cause": "over-temperature",
+      "minutes_fault_start_to_trip": 25.1,
+      "false_alarms_before_fault": 0,
+      "warned": true,
+      "minutes_warning_before_trip": 24.8,
+      "minutes_fault_start_to_warning": 0.3,
+      "first_clue": "burner firing vs command",
+      "first_method": "physics residual",
+      "residuals_minutes_before_trip": 24.8,
+      "residuals_clue": "burner firing vs command",
+      "anomaly_model_minutes_before_trip": null
+    }
+  ],
+  "diagnosis": [
+    {
+      "fault": "thermocouple_failure",
+      "seed": 301,
+      "plc_trip_cause": "over-temperature",
+      "warned": true,
+      "ranking": [
+        "thermocouple T3"
+      ],
+      "scores": [
+        0.69
+      ],
+      "top1_correct": true,
+      "top3_correct": true,
+      "actual_minutes_to_trip": 2.8,
+      "estimated_minutes_to_trip": null,
+      "time_to_trip_basis": "T3 is erratic: an open thermocouple reads the top of its range and trips the over-temperature interlock at any moment.",
+      "warning_code": 3,
+      "safe_action": 0,
+      "heat_balance": {
+        "T1": {
+          "minutes_after_fault_start_out_of_band": null,
+          "mean_c_last_30s_before_trip": 1.1
+        },
+        "T2": {
+          "minutes_after_fault_start_out_of_band": null,
+          "mean_c_last_30s_before_trip": -0.6
+        },
+        "T3": {
+          "minutes_after_fault_start_out_of_band": null,
+          "mean_c_last_30s_before_trip": -0.2
+        }
+      }
+    },
+    {
+      "fault": "thermocouple_failure",
+      "seed": 302,
+      "plc_trip_cause": "over-temperature",
+      "warned": true,
+      "ranking": [
+        "thermocouple T3"
+      ],
+      "scores": [
+        0.45
+      ],
+      "top1_correct": true,
+      "top3_correct": true,
+      "actual_minutes_to_trip": 5.2,
+      "estimated_minutes_to_trip": null,
+      "time_to_trip_basis": "T3 is erratic: an open thermocouple reads the top of its range and trips the over-temperature interlock at any moment.",
+      "warning_code": 3,
+      "safe_action": 0,
+      "later_top1_correct": true,
+      "later_actual_minutes_to_trip": 2.2,
+      "later_estimated_minutes_to_trip": null,
+      "later_warning_code": 3,
+      "heat_balance": {
+        "T1": {
+          "minutes_after_fault_start_out_of_band": null,
+          "mean_c_last_30s_before_trip": 1.0
+        },
+        "T2": {
+          "minutes_after_fault_start_out_of_band": null,
+          "mean_c_last_30s_before_trip": -0.3
+        },
+        "T3": {
+          "minutes_after_fault_start_out_of_band": 16.2,
+          "mean_c_last_30s_before_trip": 2.8
+        }
+      }
+    },
+    {
+      "fault": "thermocouple_failure",
+      "seed": 303,
+      "plc_trip_cause": "over-temperature",
+      "warned": true,
+      "ranking": [
+        "thermocouple T3",
+        "thermocouple T1",
+        "thermocouple T2"
+      ],
+      "scores": [
+        0.74,
+        0.3,
+        0.3
+      ],
+      "top1_correct": true,
+      "top3_correct": true,
+      "actual_minutes_to_trip": 2.9,
+      "estimated_minutes_to_trip": null,
+      "time_to_trip_basis": "T3 is erratic: an open thermocouple reads the top of its range and trips the over-temperature interlock at any moment.",
+      "warning_code": 1,
+      "safe_action": 0,
+      "heat_balance": {
+        "T1": {
+          "minutes_after_fault_start_out_of_band": null,
+          "mean_c_last_30s_before_trip": 1.3
+        },
+        "T2": {
+          "minutes_after_fault_start_out_of_band": null,
+          "mean_c_last_30s_before_trip": -0.3
+        },
+        "T3": {
+          "minutes_after_fault_start_out_of_band": 16.9,
+          "mean_c_last_30s_before_trip": 1.1
+        }
+      }
+    },
+    {
+      "fault": "thermocouple_drift",
+      "seed": 301,
+      "plc_trip_cause": "over-temperature",
+      "warned": true,
+      "ranking": [
+        "thermocouple T3"
+      ],
+      "scores": [
+        0.3
+      ],
+      "top1_correct": true,
+      "top3_correct": true,
+      "actual_minutes_to_trip": 20.8,
+      "estimated_minutes_to_trip": 64.8,
+      "time_to_trip_basis": "T3 drifts away from the others at +0.54 C/min and reads 174.8 C, 210 C trips",
+      "warning_code": 2,
+      "safe_action": 0,
+      "later_top1_correct": true,
+      "later_actual_minutes_to_trip": 17.8,
+      "later_estimated_minutes_to_trip": 14.7,
+      "later_warning_code": 2,
+      "heat_balance": {
+        "T1": {
+          "minutes_after_fault_start_out_of_band": null,
+          "mean_c_last_30s_before_trip": -0.2
+        },
+        "T2": {
+          "minutes_after_fault_start_out_of_band": null,
+          "mean_c_last_30s_before_trip": -1.5
+        },
+        "T3": {
+          "minutes_after_fault_start_out_of_band": 5.8,
+          "mean_c_last_30s_before_trip": 42.1
+        }
+      }
+    },
+    {
+      "fault": "thermocouple_drift",
+      "seed": 302,
+      "plc_trip_cause": "over-temperature",
+      "warned": true,
+      "ranking": [
+        "thermocouple T3"
+      ],
+      "scores": [
+        0.48
+      ],
+      "top1_correct": true,
+      "top3_correct": true,
+      "actual_minutes_to_trip": 20.8,
+      "estimated_minutes_to_trip": 56.2,
+      "time_to_trip_basis": "T3 drifts away from the others at +0.62 C/min and reads 174.9 C, 210 C trips",
+      "warning_code": 2,
+      "safe_action": 0,
+      "later_top1_correct": true,
+      "later_actual_minutes_to_trip": 17.8,
+      "later_estimated_minutes_to_trip": 14.3,
+      "later_warning_code": 2,
+      "heat_balance": {
+        "T1": {
+          "minutes_after_fault_start_out_of_band": null,
+          "mean_c_last_30s_before_trip": -0.1
+        },
+        "T2": {
+          "minutes_after_fault_start_out_of_band": null,
+          "mean_c_last_30s_before_trip": -1.2
+        },
+        "T3": {
+          "minutes_after_fault_start_out_of_band": 5.8,
+          "mean_c_last_30s_before_trip": 42.5
+        }
+      }
+    },
+    {
+      "fault": "thermocouple_drift",
+      "seed": 303,
+      "plc_trip_cause": "over-temperature",
+      "warned": true,
+      "ranking": [
+        "thermocouple T3"
+      ],
+      "scores": [
+        0.41
+      ],
+      "top1_correct": true,
+      "top3_correct": true,
+      "actual_minutes_to_trip": 20.5,
+      "estimated_minutes_to_trip": 50.2,
+      "time_to_trip_basis": "T3 drifts away from the others at +0.70 C/min and reads 174.9 C, 210 C trips",
+      "warning_code": 2,
+      "safe_action": 0,
+      "later_top1_correct": true,
+      "later_actual_minutes_to_trip": 17.5,
+      "later_estimated_minutes_to_trip": 14.4,
+      "later_warning_code": 2,
+      "heat_balance": {
+        "T1": {
+          "minutes_after_fault_start_out_of_band": null,
+          "mean_c_last_30s_before_trip": -0.1
+        },
+        "T2": {
+          "minutes_after_fault_start_out_of_band": null,
+          "mean_c_last_30s_before_trip": -1.4
+        },
+        "T3": {
+          "minutes_after_fault_start_out_of_band": 6.0,
+          "mean_c_last_30s_before_trip": 42.0
+        }
+      }
+    },
+    {
+      "fault": "bearing_wear",
+      "seed": 301,
+      "plc_trip_cause": "fan overcurrent",
+      "warned": true,
+      "ranking": [
+        "fan motor bearing"
+      ],
+      "scores": [
+        0.02
+      ],
+      "top1_correct": true,
+      "top3_correct": true,
+      "actual_minutes_to_trip": 9.4,
+      "estimated_minutes_to_trip": 488.3,
+      "time_to_trip_basis": "fan current trend +0.039 A/min from 16.47 A towards the 35.6 A trip; a bearing that seizes can trip sooner",
+      "warning_code": 2,
+      "safe_action": 1,
+      "later_top1_correct": true,
+      "later_actual_minutes_to_trip": 6.4,
+      "later_estimated_minutes_to_trip": 371.1,
+      "later_warning_code": 2
+    },
+    {
+      "fault": "bearing_wear",
+      "seed": 302,
+      "plc_trip_cause": "fan overcurrent",
+      "warned": true,
+      "ranking": [
+        "fan motor bearing"
+      ],
+      "scores": [
+        0.04
+      ],
+      "top1_correct": true,
+      "top3_correct": true,
+      "actual_minutes_to_trip": 9.9,
+      "estimated_minutes_to_trip": 586.5,
+      "time_to_trip_basis": "fan current trend +0.033 A/min from 16.45 A towards the 35.6 A trip; a bearing that seizes can trip sooner",
+      "warning_code": 2,
+      "safe_action": 1,
+      "later_top1_correct": true,
+      "later_actual_minutes_to_trip": 6.9,
+      "later_estimated_minutes_to_trip": 456.9,
+      "later_warning_code": 2
+    },
+    {
+      "fault": "bearing_wear",
+      "seed": 303,
+      "plc_trip_cause": "fan overcurrent",
+      "warned": true,
+      "ranking": [
+        "fan motor bearing"
+      ],
+      "scores": [
+        0.04
+      ],
+      "top1_correct": true,
+      "top3_correct": true,
+      "actual_minutes_to_trip": 9.5,
+      "estimated_minutes_to_trip": 595.2,
+      "time_to_trip_basis": "fan current trend +0.032 A/min from 16.45 A towards the 35.6 A trip; a bearing that seizes can trip sooner",
+      "warning_code": 2,
+      "safe_action": 1,
+      "later_top1_correct": true,
+      "later_actual_minutes_to_trip": 6.5,
+      "later_estimated_minutes_to_trip": 348.7,
+      "later_warning_code": 2
+    },
+    {
+      "fault": "contactor_chatter",
+      "seed": 301,
+      "plc_trip_cause": "fan run feedback lost",
+      "warned": true,
+      "ranking": [
+        "fan VFD line contactor",
+        "burner gas valve"
+      ],
+      "scores": [
+        0.6,
+        0.25
+      ],
+      "top1_correct": true,
+      "top3_correct": true,
+      "actual_minutes_to_trip": 10.1,
+      "estimated_minutes_to_trip": null,
+      "time_to_trip_basis": "drop-outs are random: the next long one can trip the fan-not-at-speed interlock at any moment",
+      "warning_code": 3,
+      "safe_action": 3,
+      "later_top1_correct": true,
+      "later_actual_minutes_to_trip": 7.0,
+      "later_estimated_minutes_to_trip": null,
+      "later_warning_code": 3
+    },
+    {
+      "fault": "contactor_chatter",
+      "seed": 302,
+      "plc_trip_cause": "fan run feedback lost",
+      "warned": true,
+      "ranking": [
+        "fan VFD line contactor"
+      ],
+      "scores": [
+        1.96
+      ],
+      "top1_correct": true,
+      "top3_correct": true,
+      "actual_minutes_to_trip": 10.5,
+      "estimated_minutes_to_trip": null,
+      "time_to_trip_basis": "drop-outs are random: the next long one can trip the fan-not-at-speed interlock at any moment",
+      "warning_code": 3,
+      "safe_action": 3,
+      "later_top1_correct": true,
+      "later_actual_minutes_to_trip": 7.5,
+      "later_estimated_minutes_to_trip": null,
+      "later_warning_code": 3
+    },
+    {
+      "fault": "contactor_chatter",
+      "seed": 303,
+      "plc_trip_cause": "fan run feedback lost",
+      "warned": true,
+      "ranking": [
+        "fan VFD line contactor",
+        "burner gas valve"
+      ],
+      "scores": [
+        0.63,
+        0.42
+      ],
+      "top1_correct": true,
+      "top3_correct": true,
+      "actual_minutes_to_trip": 11.0,
+      "estimated_minutes_to_trip": null,
+      "time_to_trip_basis": "drop-outs are random: the next long one can trip the fan-not-at-speed interlock at any moment",
+      "warning_code": 3,
+      "safe_action": 3,
+      "later_top1_correct": true,
+      "later_actual_minutes_to_trip": 8.0,
+      "later_estimated_minutes_to_trip": null,
+      "later_warning_code": 3
+    },
+    {
+      "fault": "sticky_damper",
+      "seed": 301,
+      "plc_trip_cause": "damper not following",
+      "warned": true,
+      "ranking": [
+        "exhaust damper"
+      ],
+      "scores": [
+        1.97
+      ],
+      "top1_correct": true,
+      "top3_correct": true,
+      "actual_minutes_to_trip": 1.4,
+      "estimated_minutes_to_trip": 1.4,
+      "time_to_trip_basis": "damper 14.9 % from its command for 8 s; the PLC trips after 90 s above 10 %",
+      "warning_code": 3,
+      "safe_action": 0
+    },
+    {
+      "fault": "sticky_damper",
+      "seed": 302,
+      "plc_trip_cause": "damper not following",
+      "warned": true,
+      "ranking": [
+        "exhaust damper"
+      ],
+      "scores": [
+        1.99
+      ],
+      "top1_correct": true,
+      "top3_correct": true,
+      "actual_minutes_to_trip": 1.4,
+      "estimated_minutes_to_trip": 1.4,
+      "time_to_trip_basis": "damper 14.8 % from its command for 8 s; the PLC trips after 90 s above 10 %",
+      "warning_code": 3,
+      "safe_action": 0
+    },
+    {
+      "fault": "sticky_damper",
+      "seed": 303,
+      "plc_trip_cause": "damper not following",
+      "warned": true,
+      "ranking": [
+        "exhaust damper"
+      ],
+      "scores": [
+        1.92
+      ],
+      "top1_correct": true,
+      "top3_correct": true,
+      "actual_minutes_to_trip": 1.4,
+      "estimated_minutes_to_trip": 1.4,
+      "time_to_trip_basis": "damper 15.0 % from its command for 8 s; the PLC trips after 90 s above 10 %",
+      "warning_code": 3,
+      "safe_action": 0
+    },
+    {
+      "fault": "chain_desync",
+      "seed": 301,
+      "plc_trip_cause": "chain speed mismatch",
+      "warned": true,
+      "ranking": [
+        "chain follower drive"
+      ],
+      "scores": [
+        0.12
+      ],
+      "top1_correct": true,
+      "top3_correct": true,
+      "actual_minutes_to_trip": 9.6,
+      "estimated_minutes_to_trip": 16.1,
+      "time_to_trip_basis": "chain gap trend +0.087 m/min per min from 0.11 m/min towards the 1.5 m/min trip",
+      "warning_code": 2,
+      "safe_action": 2,
+      "later_top1_correct": true,
+      "later_actual_minutes_to_trip": 6.6,
+      "later_estimated_minutes_to_trip": 6.0,
+      "later_warning_code": 3
+    },
+    {
+      "fault": "chain_desync",
+      "seed": 302,
+      "plc_trip_cause": "chain speed mismatch",
+      "warned": true,
+      "ranking": [
+        "chain follower drive"
+      ],
+      "scores": [
+        0.16
+      ],
+      "top1_correct": true,
+      "top3_correct": true,
+      "actual_minutes_to_trip": 9.5,
+      "estimated_minutes_to_trip": 16.3,
+      "time_to_trip_basis": "chain gap trend +0.086 m/min per min from 0.10 m/min towards the 1.5 m/min trip",
+      "warning_code": 2,
+      "safe_action": 2,
+      "later_top1_correct": true,
+      "later_actual_minutes_to_trip": 6.5,
+      "later_estimated_minutes_to_trip": 6.4,
+      "later_warning_code": 3
+    },
+    {
+      "fault": "chain_desync",
+      "seed": 303,
+      "plc_trip_cause": "chain speed mismatch",
+      "warned": true,
+      "ranking": [
+        "chain follower drive"
+      ],
+      "scores": [
+        0.09
+      ],
+      "top1_correct": true,
+      "top3_correct": true,
+      "actual_minutes_to_trip": 9.5,
+      "estimated_minutes_to_trip": 16.9,
+      "time_to_trip_basis": "chain gap trend +0.083 m/min per min from 0.10 m/min towards the 1.5 m/min trip",
+      "warning_code": 2,
+      "safe_action": 2,
+      "later_top1_correct": true,
+      "later_actual_minutes_to_trip": 6.5,
+      "later_estimated_minutes_to_trip": 6.1,
+      "later_warning_code": 3
+    },
+    {
+      "fault": "burner_valve_stuck",
+      "seed": 301,
+      "plc_trip_cause": "over-temperature",
+      "warned": true,
+      "ranking": [
+        "burner gas valve"
+      ],
+      "scores": [
+        0.84
+      ],
+      "top1_correct": true,
+      "top3_correct": true,
+      "actual_minutes_to_trip": 24.6,
+      "estimated_minutes_to_trip": null,
+      "time_to_trip_basis": "hottest thermocouple trend -1.57 C/min from 173.5 C towards the 210 C trip",
+      "warning_code": 2,
+      "safe_action": 3,
+      "later_top1_correct": true,
+      "later_actual_minutes_to_trip": 21.6,
+      "later_estimated_minutes_to_trip": 15.0,
+      "later_warning_code": 2,
+      "heat_balance": {
+        "T1": {
+          "minutes_after_fault_start_out_of_band": null,
+          "mean_c_last_30s_before_trip": 0.0
+        },
+        "T2": {
+          "minutes_after_fault_start_out_of_band": null,
+          "mean_c_last_30s_before_trip": -1.3
+        },
+        "T3": {
+          "minutes_after_fault_start_out_of_band": null,
+          "mean_c_last_30s_before_trip": -0.5
+        }
+      }
+    },
+    {
+      "fault": "burner_valve_stuck",
+      "seed": 302,
+      "plc_trip_cause": "over-temperature",
+      "warned": true,
+      "ranking": [
+        "burner gas valve"
+      ],
+      "scores": [
+        0.86
+      ],
+      "top1_correct": true,
+      "top3_correct": true,
+      "actual_minutes_to_trip": 24.9,
+      "estimated_minutes_to_trip": null,
+      "time_to_trip_basis": "hottest thermocouple trend -1.52 C/min from 173.3 C towards the 210 C trip",
+      "warning_code": 2,
+      "safe_action": 3,
+      "later_top1_correct": true,
+      "later_actual_minutes_to_trip": 21.9,
+      "later_estimated_minutes_to_trip": 15.6,
+      "later_warning_code": 2,
+      "heat_balance": {
+        "T1": {
+          "minutes_after_fault_start_out_of_band": null,
+          "mean_c_last_30s_before_trip": 0.2
+        },
+        "T2": {
+          "minutes_after_fault_start_out_of_band": null,
+          "mean_c_last_30s_before_trip": -1.2
+        },
+        "T3": {
+          "minutes_after_fault_start_out_of_band": null,
+          "mean_c_last_30s_before_trip": -0.4
+        }
+      }
+    },
+    {
+      "fault": "burner_valve_stuck",
+      "seed": 303,
+      "plc_trip_cause": "over-temperature",
+      "warned": true,
+      "ranking": [
+        "burner gas valve"
+      ],
+      "scores": [
+        0.78
+      ],
+      "top1_correct": true,
+      "top3_correct": true,
+      "actual_minutes_to_trip": 24.8,
+      "estimated_minutes_to_trip": null,
+      "time_to_trip_basis": "hottest thermocouple trend -1.45 C/min from 173.3 C towards the 210 C trip",
+      "warning_code": 2,
+      "safe_action": 3,
+      "later_top1_correct": true,
+      "later_actual_minutes_to_trip": 21.8,
+      "later_estimated_minutes_to_trip": 15.0,
+      "later_warning_code": 2,
+      "heat_balance": {
+        "T1": {
+          "minutes_after_fault_start_out_of_band": null,
+          "mean_c_last_30s_before_trip": 0.0
+        },
+        "T2": {
+          "minutes_after_fault_start_out_of_band": null,
+          "mean_c_last_30s_before_trip": -1.2
+        },
+        "T3": {
+          "minutes_after_fault_start_out_of_band": null,
+          "mean_c_last_30s_before_trip": -0.4
+        }
+      }
+    }
+  ],
+  "diagnosis_summary": {
+    "fault_runs": 21,
+    "warned": 21,
+    "top1_correct": 21,
+    "top3_correct": 21
+  }
+}

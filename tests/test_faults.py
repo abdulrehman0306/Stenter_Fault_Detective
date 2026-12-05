@@ -212,3 +212,31 @@ def test_chain_desync_grows_at_its_rate():
     slip_pct = settings.CHAIN_FOLLOWER_SLIP_PCT_PER_MIN * minutes
     expected_gap = state.chain_left_m_per_min * (slip_pct - settings.CHAIN_RIGHT_FOLLOWER_ERROR_PCT) / 100
     assert state.chain_left_m_per_min - state.chain_right_m_per_min == pytest.approx(expected_gap, rel=0.01)
+
+
+# --------------------------------------------------------------------------
+# Burner gas valve stuck open
+# --------------------------------------------------------------------------
+
+def test_stuck_burner_valve_overheats_the_zone_and_all_thermocouples_agree():
+    # The PLC would turn the burner down to 20 %; the valve does not close below 70 %.
+    state, commands, rng = running_machine({"burner_valve_stuck": (0.0, 1.0)}, burner_pct=20.0)
+    rows = record(state, commands, rng, 15 * 60.0, ["burner_firing_fb_pct", "zone_t1_c", "zone_t2_c", "zone_t3_c"])
+    assert rows[-1]["burner_firing_fb_pct"] == pytest.approx(settings.BURNER_VALVE_STUCK_PCT, abs=1.0)
+    assert state.zone_temp_c > 195.0                   # a real over-temperature, not a sensor error
+    last = rows[-1]
+    temps = [last["zone_t1_c"], last["zone_t2_c"], last["zone_t3_c"]]
+    assert max(temps) - min(temps) < 3.0
+
+
+def test_safety_valve_still_shuts_a_stuck_burner_off():
+    state, commands, rng = running_machine({"burner_valve_stuck": (0.0, 1.0)}, burner_pct=20.0)
+    record(state, commands, rng, 60.0, [])
+    commands.burner_enable = False                     # the PLC removes the burner permission
+    record(state, commands, rng, 1.0, [])
+    assert state.burner_firing_pct == 0.0
+
+
+def test_fault_register_count_matches_the_fault_list():
+    from twin import field_io
+    assert field_io.SIM_FAULT_COUNT == len(FAULT_NAMES)

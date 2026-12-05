@@ -32,11 +32,39 @@ MW_WARNING_BITS = 12
 MW_ZONE_TEMP_X10 = 13
 MW_BURNER_OUTPUT_X10 = 14
 MW_INTERLOCK_BITS = 16
+# Stage 6: advice handling, PLC clock and alarms
+MW_CMD_ACCEPT_ADVICE = 4       # operator accepts the suggested safe action
+MW_CMD_END_ADVICE_ACTION = 7   # operator ends it
+MW_CMD_ACK_ALARM = 8           # alarm number to acknowledge, ACK_ALL = all
+ACK_ALL = 99
+MW_ADVICE = 20                 # %MW20..22 warning code, component, safe action
+MW_SAFE_ACTION_IN_FORCE = 23
+MW_SAFE_ACTION_STATUS = 27
+MW_CLOCK_HOURS = 28            # %MW28 hours, %MW29 seconds within the hour
+MW_ALARM_BASE = 40             # alarm n at %MW40 + 4 (n - 1): status, priority, since hours, since seconds
 
 STATE_NAMES = {2: "STOPPED", 3: "STARTING", 4: "IDLE", 6: "RUNNING", 7: "STOPPING", 9: "FAULT", 11: "HELD"}
 TRIP_NAMES = {0: "none", 1: "emergency stop", 2: "door open", 3: "fan overcurrent", 4: "over-temperature",
               5: "chain speed mismatch", 6: "damper not following", 7: "fan not at speed",
               8: "fan run feedback lost", 10: "field I/O comms lost"}
+
+# The PLC's alarms (section 7 of the program): number -> (OPC UA name, text, priority)
+ALARMS = {
+    1: ("EmergencyStop", "emergency stop", 3),
+    2: ("DoorOpen", "chamber door open", 3),
+    3: ("FanOvercurrent", "fan motor current above 125 %", 3),
+    4: ("OverTemperature", "zone over-temperature", 3),
+    5: ("ChainSpeedMismatch", "chain speed mismatch", 3),
+    6: ("DamperNotFollowing", "exhaust damper not following its command", 3),
+    7: ("FanNotAtSpeed", "fan not at speed", 3),
+    8: ("FanFeedbackLost", "fan run feedback lost", 3),
+    9: ("FieldIoCommsLost", "field I/O communication lost", 3),
+    10: ("FanCurrentWarning", "fan motor current above 110 %", 2),
+    11: ("FaultDetectiveAdvice", "Fault Detective advisory alarm", 1),
+}
+PRIORITY_NAMES = {1: "low", 2: "medium", 3: "high"}
+SAFE_ACTION_STATUS_NAMES = {0: "no action suggested", 1: "waiting for the operator",
+                            2: "accepted and in force", 3: "not allowed in this state"}
 
 # Bits of interlock_bits (%MW16)
 INTERLOCK_BITS = {"estop": 1, "door": 2, "fan_overcurrent": 4, "overtemp": 8, "chain_mismatch": 16,
@@ -94,7 +122,51 @@ class PlantLink:
             "chain_run_cmd": outputs[2],
         }
 
+    # ----- Stage 6: advice, safe actions and alarms -----
+
+    def write_advice(self, warning_code, component, safe_action):
+        """Write the three advice words straight into the PLC (as the gateway does,
+        but without its checks: tests use this to try any value, even nonsense)."""
+        for offset, value in enumerate((warning_code, component, safe_action)):
+            self.write_mw(MW_ADVICE + offset, value)
+
+    def accept_advice(self):
+        self.write_mw(MW_CMD_ACCEPT_ADVICE, 1)
+
+    def end_advice_action(self):
+        self.write_mw(MW_CMD_END_ADVICE_ACTION, 1)
+
+    def acknowledge_alarm(self, number=ACK_ALL):
+        self.write_mw(MW_CMD_ACK_ALARM, number)
+
+    def safe_action(self):
+        """Output: (action in force, status) as the PLC decided them."""
+        in_force = self.read_mw(MW_SAFE_ACTION_IN_FORCE)[0]
+        status = self.read_mw(MW_SAFE_ACTION_STATUS)[0]
+        return in_force, status
+
+    def plc_clock_s(self):
+        hours, seconds = self.read_mw(MW_CLOCK_HOURS, 2)
+        return hours * 3600 + seconds
+
+    def alarms(self):
+        """Every alarm: dict number -> {active, unacknowledged, priority, since_s}."""
+        words = self.read_mw(MW_ALARM_BASE, 4 * len(ALARMS))
+        result = {}
+        for number in ALARMS:
+            status, priority, hours, seconds = words[4 * (number - 1): 4 * number]
+            result[number] = {"active": bool(status & 1), "unacknowledged": bool(status & 2),
+                              "priority": priority, "since_s": hours * 3600 + seconds}
+        return result
+
+    def speed_commands(self):
+        """What the PLC sends to the drives now: (fan speed command %, chain speed command m/min)."""
+        reply = self.plc.read_holding_registers(100, count=3)       # %QW100..%QW102
+        fan_raw, _, chain_raw = reply.registers
+        return signed(fan_raw) / 10.0, signed(chain_raw) / 100.0
+
     # ----- Twin -----
+
     def twin_write(self, address, value):
         self.twin.write_register(address, value & 0xFFFF, device_id=settings.TWIN_MODBUS_DEVICE_ID)
 

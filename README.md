@@ -78,7 +78,7 @@ OpenPLC polls the twin and copies its registers into fixed PLC addresses, starti
 | Input registers 0-11 | `%IW100` - `%IW111` | speeds, current, temperatures (x 10 or x 100), heartbeat |
 | Holding registers 0-3 | `%QW100` - `%QW103` | fan speed, burner firing, chain speed, damper command |
 
-OpenPLC's own Modbus server (for the OPC UA gateway and the tests) gives access to `%MW0..` at holding register 1024 and up: operator commands (start, stop, reset, hold), status (state, first-out trip code, warnings) from Stage 4, the advice block (`%MW20..%MW26`) and, from Stage 5, a log of the last 8 state changes (`%MW30..%MW38`).
+OpenPLC's own Modbus server (for the OPC UA gateway and the tests) gives access to `%MW0..` at holding register 1024 and up: operator commands (start, stop, reset, hold), status (state, first-out trip code, warnings) from Stage 4, the advice block (`%MW20..%MW26`), from Stage 5 a log of the last 8 state changes (`%MW30..%MW38`), and from Stage 6 the operator's advice and alarm commands (`%MW4`, `%MW7`, `%MW8`), the safe action status (`%MW23`, `%MW27`), the PLC clock (`%MW28..%MW29`) and 11 alarms of 4 words each (`%MW40..%MW83`).
 
 ### Machine states and interlocks
 
@@ -115,7 +115,7 @@ After a trip the burner and chain stop at once. The fan runs on to cool the cham
 
 ## Stage 3: simulated faults and the reactive baseline
 
-The twin can now be given six faults. All of them are **simulated**. Each one has a start time (simulated seconds) and a severity from 0 to 1. At severity 1 the fault behaves as the values in [settings.py](settings.py) describe; at 0.5 it develops half as fast or is half as bad.
+The twin can now be given six faults (a seventh, the stuck burner valve, was added in Stage 6). All of them are **simulated**. Each one has a start time (simulated seconds) and a severity from 0 to 1. At severity 1 the fault behaves as the values in [settings.py](settings.py) describe; at 0.5 it develops half as fast or is half as bad.
 
 | Fault | What happens in the twin | What severity scales |
 |---|---|---|
@@ -125,6 +125,7 @@ The twin can now be given six faults. All of them are **simulated**. Each one ha
 | Contactor chatter | The line contactor on the fan VFD's supply drops out for short moments, more often and for longer as the fault develops. Each drop-out is an undervoltage for the VFD: its output stops, the fan wheel coasts, the run feedback drops, and the VFD catches the turning wheel again when the power comes back (flying restart). | how fast it gets worse |
 | Sticky damper | The damper linkage sticks: the actuator does not move for errors smaller than 20 %, and moves at half speed otherwise. | stick band and slowdown |
 | Chain desync | The follower (right) chain drive slips behind the master, 0.5 % more every minute. | slip rate |
+| Burner valve stuck (Stage 6) | The modulating gas valve sticks open: the burner fires at least 70 % whatever the PLC asks, so the zone really overheats and all three thermocouples agree. The safety gas valve still shuts when the PLC disables the burner. | the lowest firing it sticks at |
 
 A fault is switched on in two ways:
 
@@ -271,7 +272,7 @@ Every fault ended in the same trip. For the sticky damper the time from RUNNING 
 | 8 healthy runs | 201 to 208 | test: false alarms |
 | 18 fault runs, 3 per fault | 301 to 303 | test: warning time before the PLC trip |
 
-A healthy run is a fresh twin and PLC with its own seed: a cold or warm start, heat-up, 25 to 35 minutes of production in which the operator changes the chain speed one to three times (between 25 and 40 m/min) and sometimes holds production for a few minutes, then a stop. Fault runs are started as in Stage 3, all at severity 1. Each run was recorded once per simulated second, with the gateway's own code that reads and decodes the PLC's registers, so the detector sees the same tags, names and units as an OPC UA client. A warning on a fault run before the fault started would count as a false alarm; there were none.
+A healthy run is a fresh twin and PLC with its own seed: a cold or warm start, heat-up, 25 to 35 minutes of production in which the operator changes the chain speed one to three times (between 25 and 40 m/min) and sometimes holds production for a few minutes, then a stop. Fault runs are started as in Stage 3, all at severity 1. Each run was recorded once per simulated second, with the gateway's own code that reads and decodes the PLC's registers, so the detector sees the same tags, names and units as an OPC UA client. A warning on a fault run before the fault started would count as a false alarm; there were 0 in 18 fault runs.
 
 ### The physics residuals
 
@@ -294,7 +295,7 @@ There is one forest per machine part, each on that part's few features: fan (spe
 
 ### Results
 
-**False alarms.** On the 8 healthy test runs (9.0 hours of operation, seeds the detector never saw) there were **no false alarms**, and none on the 8 training runs either. This is a small sample: it shows that the bands and thresholds are not tight enough to fire on normal start-ups, speed changes, holds and stops, not that false alarms can never happen.
+**False alarms: 0 in 8 unseen healthy runs** (9.0 hours of operation, seeds the detector never saw), and 0 in the 8 training runs. This is a small sample: it shows that the bands and thresholds are not tight enough to fire on normal start-ups, speed changes, holds and stops, not that false alarms can never happen.
 
 **Warning before the PLC trip**, for every fault run:
 
@@ -324,11 +325,193 @@ The plots for all 18 fault runs are in [results/stage5](results/stage5), and eve
 ### What live testing revealed
 
 - **At 10x the comms watchdog is 10 times more sensitive.** One healthy training run (seed 106) tripped "field I/O comms lost" while stopping. The twin had stalled for about 1.4 s of real time, most likely a pause of the Docker host. The PLC's 2 s comms limit is 0.2 s of real time at 10x. The run was repeated and finished cleanly. Other runs had gaps in the recording of up to 21 s of simulated time without a trip. A trip like this is the simulation, not the machine, and a run with one is not used.
-- **The anomaly model was changed twice after seeing the fault results.** The first version judged every window, including start-ups and stops. Those are rare even on a healthy machine, so they gave the lowest training scores and the threshold ended so low that no fault reached it before the trip. The second version only judged steady windows, but used one forest over all 13 features: a tree splits on the changed feature only about once in 13 splits, so a window far off in one signal is hardly easier to isolate. Splitting it into one forest per machine part fixed that for the thermocouple faults. The threshold rule (lowest healthy training score) was never changed, and the healthy test runs stayed without false alarms.
+- **The anomaly model was changed twice after seeing the fault results.** The first version judged every window, including start-ups and stops. Those are rare even on a healthy machine, so they gave the lowest training scores and the threshold ended so low that no fault reached it before the trip. The second version only judged steady windows, but used one forest over all 13 features: a tree splits on the changed feature only about once in 13 splits, so a window far off in one signal is hardly easier to isolate. Splitting it into one forest per machine part fixed that for the thermocouple faults. The threshold rule (lowest healthy training score) was never changed, and the false alarm count stayed at 0 in 8 unseen healthy runs.
 - **"5 samples in a row" ignored chatter dips.** In one chatter run the first warning came only 0.6 minutes before the trip: each dip was clearly outside the band but too short. Counting dips instead (3 within 5 minutes) moved the warning to 10.5 minutes before the trip. This was also changed after seeing the results.
 - **Ramps are not faults.** While the fan or the chains speed up, the motor draws extra current and the two chains are briefly apart, even on a healthy machine. With ramps included, the healthy chain band was about 8.5 % wide. The fan law and chain residuals now only count at a settled speed, and the chain band is under 2 % wide.
 - **A test saw state jumps that never happened.** A test samples the PLC state every 50 ms and checks every change against the allowed transitions. In two runs it reported a jump past a state (STOPPED to STARTING, then STARTING to STOPPED). The PLC program cannot make those moves: the sampler had missed a state that lasted a single 50 ms scan (STOPPING ends at once when the zone is already cool). The PLC now logs its last 8 state changes (`%MW30..%MW38`), and the test reads every change from that log instead of guessing from samples.
-- **The heat balance is not checked yet.** The spec compares T3 also against the heat balance (burner output against zone temperature). That residual is not built in this stage; the thermocouple faults are caught by comparing the thermocouples with each other.
+- **The heat balance was not checked in this stage.** The thermocouple faults were caught by comparing the thermocouples with each other. The heat balance residual was added in Stage 6.
+
+## Stage 6: alarms, advice and diagnosis
+
+Stage 5 warned before every trip. Stage 6 turns the warning into something an operator and a technician can act on, and lets the PLC accept a safe action without ever giving up control:
+
+- the PLC has alarms with priority, time stamp and acknowledgement, following the ideas of ISA-18.2, and shows the Fault Detective's advice as its own low priority alarm;
+- the PLC accepts a suggested safe action only if its program allows it in the present state, and only after the operator presses accept;
+- the Fault Detective ranks the suspected components with evidence, estimates the time to the trip, and writes a fault report after each warning;
+- a heat balance tells a wrong thermocouple from a zone that is really too hot, and a seventh simulated fault (a stuck burner gas valve) gives a real over-temperature to test it on;
+- tests prove that no advice can stop an interlock from tripping.
+
+### PLC alarms, following the ideas of ISA-18.2
+
+This follows the ideas of ISA-18.2; it is not a certified implementation. Every alarm is one instance of a small function block (`PlantAlarm` in [plc/program/stenter.st](plc/program/stenter.st)) with four PLC words:
+
+| Word | Meaning |
+|---|---|
+| status | bit 0 active (the condition is present), bit 1 unacknowledged |
+| priority | 1 low, 2 medium, 3 high |
+| since hours, since seconds | PLC clock when it last became active |
+
+Each new activation gets a new time stamp and must be acknowledged again. An alarm whose condition goes away before anyone acknowledged it stays visible as "returned, unacknowledged" until it is. The PLC clock counts the PLC's own 50 ms scans, so time stamps follow the PLC even when the simulation runs faster than real time.
+
+| No. | Alarm | Priority |
+|---|---|---|
+| 1 to 9 | the interlocks: emergency stop, door open, fan overcurrent, over-temperature, chain speed mismatch, damper not following, fan not at speed, fan run feedback lost, field I/O comms lost | high |
+| 10 | fan motor current above 110 % (warning, no trip) | medium |
+| 11 | Fault Detective advice | low |
+
+State-based suppression: with the machine STOPPED, an open door or a pressed e-stop is normal (maintenance), so the trip alarms are suppressed. Lost field I/O is always an alarm. The operator acknowledges one alarm by writing its number to `%MW8`, or all with 99. In OPC UA each alarm is a folder `Alarms/<Name>` with its words, the priority as text, and three values worked out by the gateway: `Active`, `Unacknowledged` and `ActiveSince` (seconds of PLC clock).
+
+### Advice and the safe actions the PLC may accept
+
+The Fault Detective writes three codes through the gateway (warning level, suspected component, suggested safe action). The PLC treats them as information:
+
+- Any valid advice raises alarm 11 (low priority). Codes outside the known ranges are ignored, also when they reach the PLC without the gateway's checks.
+- A suggested safe action is only offered if it fits the present state. The PLC shows its decision in `%MW27`: no action suggested, waiting for the operator, accepted and in force, or not allowed in this state.
+- Nothing changes until the operator presses accept (`%MW4`). The action then holds until the operator ends it (`%MW7`) or the machine stops, trips or goes idle.
+
+| Safe action | Allowed in | What the PLC does |
+|---|---|---|
+| reduce fan speed | RUNNING, HELD | fan speed command to 75 % (still enough air for the burner) |
+| reduce chain speed | RUNNING | chain speed command to 20 m/min |
+| controlled stop | STARTING, RUNNING, HELD | the same stop as the operator's stop button: burner off, fan runs on to cool |
+
+A speed is only ever lowered: the PLC takes the smaller of the operator's speed and the limit (`MIN(...)`), never a value from the advice.
+
+### No advice can block an interlock
+
+The golden rule: the Fault Detective never writes outputs and never overrides an interlock. Two kinds of test check it.
+
+[tests/test_advice_cannot_block_interlocks.py](tests/test_advice_cannot_block_interlocks.py) reads the Structured Text itself, so it covers every value, not only the ones a live test tries:
+
+- the interlock section reads no advice value;
+- the trip into FAULT does not depend on advice, and runs after the advice handling and before the state logic, in every state;
+- the output permissives (fan, burner, chain) read no advice value;
+- advice values reach only the variables of the advice handling, and the speed commands only through `MIN(...)`.
+
+The test was checked by planting three violations in a copy of the program: an over-temperature interlock that only counts with no safe action suggested, a trip into FAULT that waits while an action is in force, and a burner permissive that lets an "alarm" advice override a trip. Each one was caught by two of the six tests.
+
+There is one indirect path, and the test pins it down as the only one: the "fan not at speed" interlock asks for 95 % of the speed the fan is commanded to, so with the reduced fan speed accepted it asks for 95 % of 75 %. That is the same rule as for any speed the PLC sets, and the interlock still trips.
+
+[tests/test_plc_interlocks.py](tests/test_plc_interlocks.py) does the same on the running PLC: with each of the three safe actions accepted, and with nonsense codes, it forces an over-temperature, a fan overcurrent and a chain mismatch. Before forcing the trip it checks that the advice really is in the PLC and the action really is in force. All 11 combinations tripped within 5 s (the 12th, a chain mismatch after an accepted stop, cannot be provoked: the chain is already off).
+
+### The heat balance: a wrong sensor or a hot zone?
+
+The zone temperature changes with the heat that goes in and out:
+
+    dT/dt = b x burner firing + f x (fan speed)^3 - (w + d x damper + v x chain speed) x (T - ambient)
+
+burner and fan power in, walls, exhaust and fabric out. The five coefficients are learned from the healthy training runs only. Every term has a known sign, so the fit keeps all of them at zero or above (non-negative least squares); a plain fit gave a negative wall loss on short test data, which fits the numbers and makes no physical sense. For each moment the Fault Detective starts from the median thermocouple 10 minutes earlier and steps this balance forward with the measured burner firing, fan speed, damper and chain speed. Each thermocouple is then compared with that temperature.
+
+![Drift against stuck valve](results/stage6/heat_balance_drift_vs_stuck_valve.png)
+
+| Recorded fault runs (seeds 301 to 303) | T1 and T2 against the heat balance, before the trip | T3 against the heat balance, before the trip |
+|---|---|---|
+| Thermocouple drift | -1.5 to -0.1 C, never out of band | 42.0 to 42.5 C above it, out of band 5.8 to 6.0 min after the drift started |
+| Burner valve stuck (zone really overheats) | -1.3 to 0.2 C, never out of band | -0.5 to -0.4 C, never out of band |
+| Thermocouple failure (erratic, then open) | -0.6 to 1.3 C, never out of band | out of band in 2 of 3 runs, 16.2 and 16.9 min after the fault started |
+
+So the heat balance does tell the two apart: with a drifting T3 it agrees with T1 and T2 and puts T3 42 C away from what the burner can explain; with a stuck valve all three thermocouples agree with it while the zone climbs to the trip. Without it, three thermocouples that agree could in principle all be wrong together (a common cold junction or input card); the heat balance checks them against the energy that went in.
+
+What it did not do: in these runs it never warned earlier than comparing the thermocouples with each other, and it says little about the erratic thermocouple, whose errors average out. It needs 10 minutes of history, so it is not available in the first 10.5 minutes after power-up, and in these runs the faults start 5 to 6 minutes after power-up. On a machine that runs all day this is a short gap after each start.
+
+### The burner, and a seventh fault
+
+A second new residual compares the burner's firing feedback with the PLC's firing command through the normal lag of the valve and flame (learned from training: 9 s; the twin uses 8 s, sampled once per second). The new simulated fault, a modulating gas valve stuck open at 70 % firing, gives a real over-temperature: the PLC lowers its command to 0, the burner keeps firing, and the zone heats up until the over-temperature interlock trips about 25 minutes later.
+
+![Stuck burner valve](results/stage6/detect_burner_valve_stuck_seed301.png)
+
+*The PLC's command (blue) falls to 0 while the firing (orange) stays at 70 %. The residual leaves its healthy band within seconds. The heating-zone anomaly model never flags it: its burner feature is the PLC's command, which looks normal.*
+
+### Detection with the Stage 6 changes
+
+The detector was retrained with the two new residuals and the fixes listed under "What live testing revealed" below, on the same training runs. Same test runs as Stage 5, plus the three stuck valve runs:
+
+**False alarms: 0 in 8 unseen healthy runs** (9.0 hours of operation), and 0 in the 8 training runs. Still a small sample.
+
+| Simulated fault | Warning before the trip, Stage 5 (seeds 301 / 302 / 303) | Stage 6 | First clue, Stage 6 |
+|---|---|---|---|
+| Thermocouple failure | 2.8 / 5.2 / 2.9 min | 2.8 / 5.2 / 2.9 min | T3 jumpiness (301, 302); the heating-zone forest (303) |
+| Thermocouple drift | 20.8 / 20.8 / 20.5 min | 20.8 / 20.8 / 20.5 min | T3 against the other thermocouples |
+| Bearing wear | 6.0 / 5.8 / 5.9 min | 9.4 / 9.9 / 9.5 min | fan current against the fan law |
+| Contactor chatter | 9.9 / 10.5 / 6.7 min | 10.1 / 10.5 / 11.0 min | burner firing below its command (301, 303); fan speed dips (302) |
+| Sticky damper | 1.4 / 1.4 / 1.4 min | 1.4 / 1.4 / 1.4 min | damper against the actuator model |
+| Chain desync | 8.3 / 8.3 / 8.3 min | 9.6 / 9.5 / 9.5 min | chain follower against master |
+| Burner valve stuck | (new) | 24.6 / 24.9 / 24.8 min | burner firing against its command |
+
+The bearing and chain warnings came earlier because their healthy bands got narrower: fan law from -0.58..0.61 A to -0.45..0.40 A, chain from -0.85..0.90 % to -0.52..0.31 %. The old bands had been widened by a few bad samples, see below. All bands are in [results/stage6/diagnosis.json](results/stage6/diagnosis.json). For two chatter runs the first clue is now the burner going out, a side effect of the contactor; the ranking still names the contactor.
+
+### Root-cause ranking
+
+Each residual that is out of its band adds evidence to the component it points at, in proportion to how far out it is (in band half-widths, capped so one wild value cannot drown the rest). The anomaly model adds a little to every component of the part it flags, but only where its own rule fired. The burner residual counts by direction: firing above the command points at the gas valve; firing below the command means the burner went out while the PLC wanted it, which in this machine mostly happens when the fan's line contactor drops out (the PLC only allows the burner with the fan's run feedback on). The report lists up to three suspects, only those with evidence, each with a sentence that has the numbers and what a technician should check.
+
+**Result: the right component was ranked first in 21 of 21 fault runs** at the moment of the first warning, and again 3 minutes later in every run that had not tripped by then.
+
+| Simulated fault | Ranked first (seeds 301 / 302 / 303) | Warning code at the first warning | Suggested safe action |
+|---|---|---|---|
+| Thermocouple failure | thermocouple T3, all three | alarm (301, 302), watch (303: only the anomaly model had fired) | none |
+| Thermocouple drift | thermocouple T3, all three | warning | none |
+| Bearing wear | fan motor bearing, all three | warning | reduce fan speed |
+| Contactor chatter | fan VFD line contactor, all three | alarm | controlled stop |
+| Sticky damper | exhaust damper, all three | alarm | none |
+| Chain desync | chain follower drive, all three | warning | reduce chain speed |
+| Burner valve stuck | burner gas valve, all three | warning | controlled stop |
+
+For the thermocouples and the damper there is nothing useful to do while running: the PLC's own interlock keeps watching them, and the check waits for the next planned stop.
+
+### Time to trip
+
+The estimate follows the trend of the value that is heading for its trip limit, over the last 2 minutes: the hottest thermocouple towards 210 C, the fan current towards 35.6 A, the chain gap towards 1.5 m/min. For a drifting thermocouple the drift rate is the trend of its gap to the other two (the zone itself also moves). The damper trip is a timer, so its estimate is the time left on it. An erratic thermocouple and a chattering contactor can trip at any moment, and the estimate says so instead of giving a number.
+
+| Simulated fault | Real minutes to trip / estimate, at the first warning | Real / estimate, 3 minutes later |
+|---|---|---|
+| Thermocouple failure | 2.8 to 5.2 / "at any moment" | |
+| Thermocouple drift | 20.5 to 20.8 / 50.2 to 64.8 | 17.5 to 17.8 / 14.3 to 14.7 |
+| Bearing wear | 9.4 to 9.9 / 488 to 595 | 6.4 to 6.9 / 349 to 457 |
+| Contactor chatter | 10.1 to 11.0 / "at any moment" | |
+| Sticky damper | 1.4 / 1.4 | (tripped before) |
+| Chain desync | 9.5 to 9.6 / 16.1 to 16.9 | 6.5 to 6.6 / 6.0 to 6.4 |
+| Burner valve stuck | 24.6 to 24.9 / no estimate (falling) | 21.6 to 21.9 / 15.0 to 15.6 |
+
+At the first warning the fault has only been visible for a minute or so, and a trend over 2 minutes still includes healthy data; 3 minutes later the estimates for the drift, the chain and the stuck valve are within a few minutes, on the safe (early) side. The bearing estimate is useless and is reported as it is: the current creeps up slowly, then the bearing seizes and trips the overcurrent at once. A trend cannot see a seizure coming; the advice still suggests reducing the fan speed. For the stuck valve, at the first warning the hottest thermocouple was still falling over the last 2 minutes, as it was before the fault, so there was no upward trend yet.
+
+### The fault report
+
+After each warning the Fault Detective writes a short report, like the fault log a maintenance engineer writes for a senior engineer: what happened, the evidence, the likely cause, what to check, and what the PLC did (advisory alarm, the operator's decision, any trip). The live advisor rewrites it as the evidence and the PLC's actions change. One example per fault, from the recorded runs: [results/stage6/example_reports](results/stage6/example_reports).
+
+### The Fault Detective live, with an operator
+
+[detective/trials.py](detective/trials.py) runs each fault again on a fresh stack, with the same seed and start as the recorded runs, but now with the Fault Detective live in the loop. It reads every tag through the OPC UA gateway and writes its advice back through the gateway as the advice user (password from `.env`); it never talks to the PLC directly. A simulated operator at the HMI acknowledges the advisory alarm and accepts the suggested safe action 60 s after the PLC offers it. The PLC decides everything else. 21 trials, 3 per fault (seeds 301 to 303); "without advice" is the recorded run with the same fault and seed.
+
+| Simulated fault | Advice, minutes after the fault started | Suggested, accepted after | Fault start to the end, with advice | Without advice |
+|---|---|---|---|---|
+| Thermocouple failure | 14.2 / 15.9 / 14.8, "alarm", T3 | nothing to do while running | trip (over-temperature) at 17.1 / 20.1 / 17.2 min | trip at 16.8 / 19.7 / 17.1 min |
+| Thermocouple drift | 1.1 / 1.2 / 1.2, "warning", T3 | nothing to do while running | trip (over-temperature) at 21.8 / 21.9 / 21.7 min | trip at 21.8 / 21.8 / 21.6 min |
+| Bearing wear | 16.1 / 15.4 / 16.3, "warning", bearing | reduce fan speed, 1.0 to 1.1 min | trip (fan overcurrent) at 25.3 / 25.3 / 25.3 min | trip at 25.2 / 25.3 / 25.3 min |
+| Contactor chatter | 1.3 / 3.0 / 1.1, "alarm", contactor | controlled stop, 1.0 to 1.1 min | stopping from 2.1 to 4.1 min, then trip (fan run feedback lost) at 12.5 / 14.1 / 11.9 min | trip at 12.0 / 14.1 / 11.9 min |
+| Sticky damper | 2.4 / 2.0 / 2.1, "alarm", damper | nothing to do while running | trip (damper not following) at 3.7 / 3.3 / 3.3 min | trip at 3.3 / 3.4 / 3.2 min |
+| Chain desync | 1.4 / 1.5 / 1.6, "warning", chain follower | reduce chain speed, 1.0 to 1.1 min | trip (chain speed mismatch) at 16.4 / 16.1 / 16.0 min | trip at 10.8 / 10.9 / 10.8 min |
+| Burner valve stuck | 0.4 / 0.5 / 0.3, "warning", burner gas valve | controlled stop, 1.0 to 1.1 min | **no trip**: normal stop, fully stopped (cooled) at 30.8 / 31.0 / 30.6 min | trip (over-temperature) at 24.9 / 25.2 / 25.1 min |
+
+What the advice changed, fault by fault:
+
+- **Stuck burner valve: the trip was avoided** in all 3 runs. The accepted stop disabled the burner, the safety gas valve shut off the stuck valve, and the fan cooled the zone in a normal stop.
+- **Chain desync: the trip came about 5 minutes later.** The slip grows as a percentage of the speed, so at 20 m/min instead of 30 m/min the gap needs longer to reach the 1.5 m/min limit. Time to finish the batch or plan the stop; the interlock still tripped in the end.
+- **Contactor chatter: production stopped in order 9.8 to 10.1 minutes before the trip, but the trip still came.** In STOPPING the PLC keeps the fan running to cool the zone, and the chattering contactor tripped "fan run feedback lost" during that run-on, at the same time as without advice. The burner was already off and the chain stopped when it tripped.
+- **Bearing wear: no change.** The fan at 75 % draws less current, but the trip comes when the bearing seizes at the end of its life, and that happens at any speed. The advice gave 9.0 to 9.9 minutes of notice to plan a bearing change, but the suggested action did not help. A controlled stop would have been the better advice here; it was not changed after seeing this, to keep the results honest.
+- **Thermocouples and damper: same trip, earlier knowledge.** There is no safe action for a sensor or a linkage while running. The operator knew which part to blame, 1.2 to 20.7 minutes before the trip; on the real machine of my story this is the part that took hours.
+
+Each trial left one fault report: [results/stage6/trials](results/stage6/trials).
+
+### What live testing revealed
+
+- **The gateway owns the advice words.** The gateway writes its own advice to the PLC again whenever the PLC's echo differs, so a test that wrote advice straight into the PLC was racing it. Two live tests failed now and then. The PLC tests now start only the twin and the PLC. The race also showed a weakness in the interlock test: it did not check that the advice was really in force before forcing the trip, so a pass could have been without any advice. It now checks the advice words and the action first.
+- **A 60 s mean of one or two samples.** The fan law and chain residuals average over the last minute, but only over samples where the fan or chain is steady. When it stops being steady, the window empties sample by sample, and the "mean" ended up as one left-over restart surge. This had widened the healthy bands and made one chatter run look like a worn bearing. A mean now needs at least 30 samples; the same rule keeps the very first seconds of a run from counting as "steady".
+- **The fan law only holds for a driven fan.** It now also needs the VFD's run feedback on for the whole minute.
+- **A plain least squares heat balance fitted the data with a negative wall loss.** Non-negative least squares keeps it physical.
+- **Changed after seeing the results**, all on the diagnosis, not on the detection thresholds: the burner residual counts by direction (it had named the burner for two chatter runs); the trend for the time to trip uses 2 minutes instead of 5, and the drifting thermocouple's gap instead of its reading; an erratic thermocouple counts as "can trip at any moment" when its jumpiness is out of its healthy band (a fixed 5 C before); the anomaly model only counts where its own rule fired.
+- **The advisor withdrew its advice while the action it asked for was in force.** After the fan was slowed, the fan law was not judged for a minute, the warning went quiet, and the advisor took its advice back and later raised a new one. It now holds its advice while a safe action is in force.
+- **The OPC UA client lost the gateway once**, when a reply came after the client's 4 s limit while the detector was busy. The advisor now reconnects, with a 15 s limit.
+- **Two trials tripped on "field I/O comms lost"**, which is the 10x simulation, not the fault: at 10x the PLC's 2 s comms limit is 0.2 s of real time, and the advisor now runs the detector on the same computer every simulated 10 s. Both runs were repeated. On a real machine the advisor would run on its own computer.
 
 ## How to run
 
@@ -343,6 +526,9 @@ python -m plc.reactive_baseline sticky_damper   # Stage 3: one fault
 python -m detective.runs healthy 101 102        # Stage 5: record healthy runs (twin + PLC at 10x)
 python -m detective.runs fault bearing_wear 301 # Stage 5: record a fault run
 python -m detective.evaluate                    # Stage 5: train on seeds 101-199, test on the rest
+python -m detective.evaluate_diagnosis          # Stage 6: the same, with ranking, time to trip, reports
+python -m detective.trials all 301              # Stage 6: fault runs with the advisor and an operator in the loop
+python -m detective.advisor                     # Stage 6: the advisor live against the running stack
 python -m pytest -m "not plc"                   # quick tests, no Docker
 python -m pytest                                # all tests, starts Docker itself
 ```
@@ -360,7 +546,7 @@ twin/heating_zone.py      burner, zone temperature, damper, thermocouples
 twin/conveyor.py          left and right chain
 twin/safety_relay.py      hardwired e-stop circuit
 twin/machine.py           the whole section: state, commands, sensors with noise
-twin/faults.py            the six simulated faults
+twin/faults.py            the seven simulated faults
 twin/field_io.py          Modbus register map of the twin
 twin/field_server.py      the twin as a Modbus TCP field device
 twin/stage1_sequence.py   stand-in start and stop sequence (Stage 1 only)
@@ -381,5 +567,10 @@ detective/residuals.py    physics residuals and their healthy bands
 detective/anomaly.py      Isolation Forests, one per machine part
 detective/detector.py     both methods together: warnings and first clue
 detective/evaluate.py     trains on healthy runs, tests on other seeds, draws the plots
+detective/diagnosis.py    root-cause ranking with evidence, time to trip, advice codes
+detective/report.py       the fault report written after each warning
+detective/advisor.py      the Fault Detective live: reads and writes through OPC UA only
+detective/trials.py       fault runs with the advisor and a simulated operator in the loop
+detective/evaluate_diagnosis.py  Stage 6 evaluation on the recorded runs
 tests/                    pytest checks
 ```

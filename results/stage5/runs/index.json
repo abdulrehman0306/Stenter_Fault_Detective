@@ -1389,5 +1389,98 @@
       ]
     ],
     "file": "fault_chain_desync_seed303.csv"
+  },
+  "fault_burner_valve_stuck_seed301.csv": {
+    "kind": "fault",
+    "name": "burner_valve_stuck",
+    "seed": 301,
+    "severity": 1.0,
+    "start_s": 62.8,
+    "fault_start_s": 363.7,
+    "tripped": true,
+    "trip_s": 1858.3,
+    "plc_trip_cause": "over-temperature",
+    "minutes_from_fault_start_to_trip": 24.9,
+    "events": [
+      [
+        62.8,
+        "operator presses start (warm start)"
+      ],
+      [
+        243.3,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        363.7,
+        "simulated fault starts: burner_valve_stuck"
+      ],
+      [
+        1858.3,
+        "PLC trips: over-temperature"
+      ]
+    ],
+    "file": "fault_burner_valve_stuck_seed301.csv"
+  },
+  "fault_burner_valve_stuck_seed302.csv": {
+    "kind": "fault",
+    "name": "burner_valve_stuck",
+    "seed": 302,
+    "severity": 1.0,
+    "start_s": 53.6,
+    "fault_start_s": 335.0,
+    "tripped": true,
+    "trip_s": 1845.7,
+    "plc_trip_cause": "over-temperature",
+    "minutes_from_fault_start_to_trip": 25.2,
+    "events": [
+      [
+        53.6,
+        "operator presses start (warm start)"
+      ],
+      [
+        214.0,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        335.0,
+        "simulated fault starts: burner_valve_stuck"
+      ],
+      [
+        1845.7,
+        "PLC trips: over-temperature"
+      ]
+    ],
+    "file": "fault_burner_valve_stuck_seed302.csv"
+  },
+  "fault_burner_valve_stuck_seed303.csv": {
+    "kind": "fault",
+    "name": "burner_valve_stuck",
+    "seed": 303,
+    "severity": 1.0,
+    "start_s": 53.7,
+    "fault_start_s": 323.7,
+    "tripped": true,
+    "trip_s": 1830.0,
+    "plc_trip_cause": "over-temperature",
+    "minutes_from_fault_start_to_trip": 25.1,
+    "events": [
+      [
+        53.7,
+        "operator presses start (warm start)"
+      ],
+      [
+        203.5,
+        "PLC: zone at temperature, chain started (RUNNING)"
+      ],
+      [
+        323.7,
+        "simulated fault starts: burner_valve_stuck"
+      ],
+      [
+        1830.0,
+        "PLC trips: over-temperature"
+      ]
+    ],
+    "file": "fault_burner_valve_stuck_seed303.csv"
   }
 }

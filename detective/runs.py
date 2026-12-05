@@ -54,6 +54,7 @@ FAULT_SCENARIOS = {
     "contactor_chatter": dict(warm_start=True, inject="running"),
     "sticky_damper": dict(warm_start=True, inject="starting"),
     "chain_desync": dict(warm_start=True, inject="running"),
+    "burner_valve_stuck": dict(warm_start=True, inject="running"),
 }
 
 

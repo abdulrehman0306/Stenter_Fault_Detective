@@ -11,3 +11,6 @@ results/**/*.csv
 
 # OPC UA certificates and private keys, made on first start of the gateway
 certs/
+
+# Learned detector model (made again from the training runs when missing)
+results/**/*.pkl

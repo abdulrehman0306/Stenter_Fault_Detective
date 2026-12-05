@@ -71,6 +71,46 @@ END_FUNCTION_BLOCK
 
 
 (* ---------------------------------------------------------------------------
+   One alarm, following the ideas of ISA-18.2 alarm management.
+   An alarm is "active" while its abnormal condition is present. It stays
+   "unacknowledged" from the moment it becomes active until the operator
+   acknowledges it, even if the condition has gone again in the meantime
+   (so a short trip cause is never missed). It leaves the alarm list when it
+   is neither active nor unacknowledged.
+   --------------------------------------------------------------------------- *)
+FUNCTION_BLOCK PlantAlarm
+  VAR_INPUT
+    condition : BOOL;        (* the abnormal condition is present now *)
+    acknowledge : BOOL;      (* the operator acknowledged this alarm in this scan *)
+    clock_hours : INT;       (* PLC clock, for the time stamp *)
+    clock_seconds : INT;
+  END_VAR
+  VAR_OUTPUT
+    active : BOOL;
+    unacknowledged : BOOL;
+    status : INT;            (* bit 0 active, bit 1 unacknowledged *)
+    since_hours : INT;       (* PLC clock when it last became active *)
+    since_seconds : INT;
+  END_VAR
+
+  (* Every new activation gets a new time stamp and must be acknowledged again *)
+  IF condition AND NOT active THEN
+    unacknowledged := TRUE;
+    since_hours := clock_hours;
+    since_seconds := clock_seconds;
+  END_IF;
+  active := condition;
+  IF acknowledge THEN
+    unacknowledged := FALSE;
+  END_IF;
+
+  status := 0;
+  IF active THEN status := status + 1; END_IF;
+  IF unacknowledged THEN status := status + 2; END_IF;
+END_FUNCTION_BLOCK
+
+
+(* ---------------------------------------------------------------------------
    Main program of the dryer section.
    --------------------------------------------------------------------------- *)
 PROGRAM StenterSection
@@ -108,6 +148,9 @@ PROGRAM StenterSection
     cmd_stop AT %MW1 : INT;
     cmd_reset AT %MW2 : INT;
     cmd_hold AT %MW3 : INT;
+    cmd_accept_advice AT %MW4 : INT;       (* operator accepts the suggested safe action *)
+    cmd_end_advice_action AT %MW7 : INT;   (* operator ends it: back to normal speeds *)
+    cmd_ack_alarm AT %MW8 : INT;           (* alarm number to acknowledge, 99 = all *)
     zone_setpoint_raw AT %MW5 : INT;       (* C x 10, 0 = use the default *)
     chain_speed_sp_raw AT %MW6 : INT;      (* m/min x 100, 0 = use the default *)
 
@@ -142,6 +185,63 @@ PROGRAM StenterSection
     transition_log_5 AT %MW36 : INT;
     transition_log_6 AT %MW37 : INT;
     transition_log_7 AT %MW38 : INT;
+
+    (* ----- Safe action from the advice, as decided by the PLC ----- *)
+    safe_action_in_force AT %MW23 : INT;   (* 0 none, 1 fan reduced, 2 chain reduced, 3 controlled stop given *)
+    safe_action_status AT %MW27 : INT;     (* 0 none suggested, 1 waiting for the operator,
+                                              2 accepted and in force, 3 not allowed now *)
+
+    (* ----- PLC clock: time since power-up, for the alarm time stamps ----- *)
+    clock_hours AT %MW28 : INT;
+    clock_seconds AT %MW29 : INT;          (* 0 .. 3599 within the hour *)
+
+    (* ----- Alarms 1 .. 11, four words each from %MW40: status (bit 0 active,
+       bit 1 unacknowledged), priority (1 low, 2 medium, 3 high), and the PLC
+       clock when it last became active (hours, seconds within the hour) ----- *)
+    alarm_estop_status AT %MW40 : INT;
+    alarm_estop_priority AT %MW41 : INT;
+    alarm_estop_since_hours AT %MW42 : INT;
+    alarm_estop_since_seconds AT %MW43 : INT;
+    alarm_door_status AT %MW44 : INT;
+    alarm_door_priority AT %MW45 : INT;
+    alarm_door_since_hours AT %MW46 : INT;
+    alarm_door_since_seconds AT %MW47 : INT;
+    alarm_overcurrent_status AT %MW48 : INT;
+    alarm_overcurrent_priority AT %MW49 : INT;
+    alarm_overcurrent_since_hours AT %MW50 : INT;
+    alarm_overcurrent_since_seconds AT %MW51 : INT;
+    alarm_overtemp_status AT %MW52 : INT;
+    alarm_overtemp_priority AT %MW53 : INT;
+    alarm_overtemp_since_hours AT %MW54 : INT;
+    alarm_overtemp_since_seconds AT %MW55 : INT;
+    alarm_chain_status AT %MW56 : INT;
+    alarm_chain_priority AT %MW57 : INT;
+    alarm_chain_since_hours AT %MW58 : INT;
+    alarm_chain_since_seconds AT %MW59 : INT;
+    alarm_damper_status AT %MW60 : INT;
+    alarm_damper_priority AT %MW61 : INT;
+    alarm_damper_since_hours AT %MW62 : INT;
+    alarm_damper_since_seconds AT %MW63 : INT;
+    alarm_fan_speed_status AT %MW64 : INT;
+    alarm_fan_speed_priority AT %MW65 : INT;
+    alarm_fan_speed_since_hours AT %MW66 : INT;
+    alarm_fan_speed_since_seconds AT %MW67 : INT;
+    alarm_fan_feedback_status AT %MW68 : INT;
+    alarm_fan_feedback_priority AT %MW69 : INT;
+    alarm_fan_feedback_since_hours AT %MW70 : INT;
+    alarm_fan_feedback_since_seconds AT %MW71 : INT;
+    alarm_comms_status AT %MW72 : INT;
+    alarm_comms_priority AT %MW73 : INT;
+    alarm_comms_since_hours AT %MW74 : INT;
+    alarm_comms_since_seconds AT %MW75 : INT;
+    alarm_current_warning_status AT %MW76 : INT;
+    alarm_current_warning_priority AT %MW77 : INT;
+    alarm_current_warning_since_hours AT %MW78 : INT;
+    alarm_current_warning_since_seconds AT %MW79 : INT;
+    alarm_advice_status AT %MW80 : INT;
+    alarm_advice_priority AT %MW81 : INT;
+    alarm_advice_since_hours AT %MW82 : INT;
+    alarm_advice_since_seconds AT %MW83 : INT;
   END_VAR
 
   (* Internal variables (not located, the compiler wants them in their own block) *)
@@ -187,6 +287,17 @@ PROGRAM StenterSection
     stop_request : BOOL;
     reset_request : BOOL;
     hold_request : BOOL;
+    accept_advice_request : BOOL;
+    end_advice_action_request : BOOL;
+    ack_alarm_number : INT;
+
+    (* ----- Advice handling ----- *)
+    advice_valid : BOOL;                   (* all three advice words hold known codes *)
+    suggested_action : INT;                (* the safe action of a valid advice, else 0 *)
+    suggested_action_allowed : BOOL;       (* this PLC allows that action in the present state *)
+
+    (* ----- PLC clock (counts scans since power-up) ----- *)
+    clock_ms : INT;
 
     last_heartbeat : INT;
     initialised : BOOL;
@@ -204,6 +315,20 @@ PROGRAM StenterSection
     at_temp_timer : TON;
 
     zone_pi : ZoneTempPI;
+
+    (* ----- Alarms ----- *)
+    alarm_estop : PlantAlarm;
+    alarm_door : PlantAlarm;
+    alarm_overcurrent : PlantAlarm;
+    alarm_overtemp : PlantAlarm;
+    alarm_chain : PlantAlarm;
+    alarm_damper : PlantAlarm;
+    alarm_fan_speed : PlantAlarm;
+    alarm_fan_feedback : PlantAlarm;
+    alarm_comms : PlantAlarm;
+    alarm_current_warning : PlantAlarm;
+    alarm_advice : PlantAlarm;
+    trip_alarms_enabled : BOOL;
   END_VAR
 
   VAR CONSTANT
@@ -258,6 +383,23 @@ PROGRAM StenterSection
     ZONE_PI_GAIN_PCT_PER_K : REAL := 4.0;
     ZONE_PI_INTEGRAL_TIME_S : REAL := 300.0;
     CYCLE_TIME_S : REAL := 0.05;          (* must match the task interval below *)
+    CYCLE_TIME_MS : INT := 50;
+
+    (* Safe actions the PLC may accept from the advice, and their limits *)
+    ACTION_REDUCE_FAN : INT := 1;
+    ACTION_REDUCE_CHAIN : INT := 2;
+    ACTION_CONTROLLED_STOP : INT := 3;
+    ADVICE_FAN_MIN_SPEED_PCT : REAL := 75.0;          (* enough circulation for the burner *)
+    ADVICE_CHAIN_MIN_SPEED_M_PER_MIN : REAL := 20.0;
+    ADVICE_MAX_WARNING_CODE : INT := 3;
+    ADVICE_MAX_COMPONENT : INT := 8;
+    ADVICE_MAX_SAFE_ACTION : INT := 3;
+
+    (* Alarm priorities *)
+    PRIORITY_LOW : INT := 1;
+    PRIORITY_MEDIUM : INT := 2;
+    PRIORITY_HIGH : INT := 3;
+    ACK_ALL_ALARMS : INT := 99;
   END_VAR
 
 
@@ -268,6 +410,18 @@ PROGRAM StenterSection
     trip_code := 0;
     transition_count := 0;
     initialised := TRUE;
+  END_IF;
+
+  (* PLC clock: one scan is 50 ms of PLC time. Like a real PLC's clock, but
+     counting from power-up. *)
+  clock_ms := clock_ms + CYCLE_TIME_MS;
+  IF clock_ms >= 1000 THEN
+    clock_ms := clock_ms - 1000;
+    clock_seconds := clock_seconds + 1;
+    IF clock_seconds >= 3600 THEN
+      clock_seconds := 0;
+      clock_hours := clock_hours + 1;
+    END_IF;
   END_IF;
 
 
@@ -305,10 +459,16 @@ PROGRAM StenterSection
   stop_request := cmd_stop <> 0;
   reset_request := cmd_reset <> 0;
   hold_request := cmd_hold <> 0;
+  accept_advice_request := cmd_accept_advice <> 0;
+  end_advice_action_request := cmd_end_advice_action <> 0;
+  ack_alarm_number := cmd_ack_alarm;
   cmd_start := 0;
   cmd_stop := 0;
   cmd_reset := 0;
   cmd_hold := 0;
+  cmd_accept_advice := 0;
+  cmd_end_advice_action := 0;
+  cmd_ack_alarm := 0;
 
 
   (* ===== 3. Interlocks: each condition and what it protects ===== *)
@@ -396,6 +556,41 @@ PROGRAM StenterSection
   IF comms_lost THEN interlock_bits := interlock_bits + 512; END_IF;
 
 
+  (* ===== 3b. Advice from the Fault Detective =====
+     The advice is information. The PLC alone decides whether the suggested
+     safe action is allowed in the present state, and applies it only after
+     the operator accepts it, and only within the limits above. Nothing in
+     section 3 (the interlocks) reads any advice value, and a controlled stop
+     only asks for the normal stop: it can never keep the machine out of FAULT. *)
+  advice_valid := advice_warning_code >= 1 AND advice_warning_code <= ADVICE_MAX_WARNING_CODE
+                  AND advice_component >= 0 AND advice_component <= ADVICE_MAX_COMPONENT
+                  AND advice_safe_action >= 0 AND advice_safe_action <= ADVICE_MAX_SAFE_ACTION;
+  IF advice_valid THEN
+    suggested_action := advice_safe_action;
+  ELSE
+    suggested_action := 0;
+  END_IF;
+
+  (* Which action fits which state: speeds can only be lowered in production
+     (the fan also while held), a stop only from an active state. *)
+  suggested_action_allowed :=
+      (suggested_action = ACTION_REDUCE_FAN
+         AND (machine_state = STATE_RUNNING OR machine_state = STATE_HELD))
+      OR (suggested_action = ACTION_REDUCE_CHAIN AND machine_state = STATE_RUNNING)
+      OR (suggested_action = ACTION_CONTROLLED_STOP
+         AND (machine_state = STATE_STARTING OR machine_state = STATE_RUNNING OR machine_state = STATE_HELD));
+
+  IF accept_advice_request AND suggested_action_allowed AND safe_action_in_force = 0 THEN
+    safe_action_in_force := suggested_action;
+    IF suggested_action = ACTION_CONTROLLED_STOP THEN
+      stop_request := TRUE;           (* the same stop as the operator's stop button *)
+    END_IF;
+  END_IF;
+  IF end_advice_action_request THEN
+    safe_action_in_force := 0;
+  END_IF;
+
+
   (* ===== 4. Machine states ===== *)
 
   (* Any interlock in an active state trips the machine. The first cause is
@@ -450,6 +645,22 @@ PROGRAM StenterSection
         trip_code := 0;
       END_IF;
   END_CASE;
+
+  (* A safe action ends with the production it was for: after a stop or a trip
+     the next start runs at normal speeds again. *)
+  IF machine_state = STATE_STOPPED OR machine_state = STATE_IDLE OR machine_state = STATE_FAULT THEN
+    safe_action_in_force := 0;
+  END_IF;
+
+  IF safe_action_in_force <> 0 THEN
+    safe_action_status := 2;
+  ELSIF suggested_action = 0 THEN
+    safe_action_status := 0;
+  ELSIF suggested_action_allowed THEN
+    safe_action_status := 1;
+  ELSE
+    safe_action_status := 3;
+  END_IF;
 
   (* Log the change, if the state changed in this scan *)
   IF machine_state <> last_logged_state THEN
@@ -511,6 +722,10 @@ PROGRAM StenterSection
   fan_run_cmd := fan_wanted AND NOT estop_active AND NOT door_open AND NOT fan_overcurrent_trip;
   IF fan_run_cmd THEN
     fan_speed_cmd_pct := FAN_OPERATING_SPEED_PCT;
+    (* Accepted safe action: lower fan speed, never below the PLC's own limit *)
+    IF safe_action_in_force = ACTION_REDUCE_FAN THEN
+      fan_speed_cmd_pct := MIN(FAN_OPERATING_SPEED_PCT, ADVICE_FAN_MIN_SPEED_PCT);
+    END_IF;
   ELSE
     fan_speed_cmd_pct := 0.0;
   END_IF;
@@ -539,7 +754,12 @@ PROGRAM StenterSection
   fan_speed_cmd_raw := REAL_TO_INT(fan_speed_cmd_pct * 10.0);
   burner_firing_cmd_raw := REAL_TO_INT(burner_cmd_pct * 10.0);
   IF chain_run_cmd THEN
-    chain_speed_cmd_raw := REAL_TO_INT(chain_speed_sp_m_per_min * 100.0);
+    (* Accepted safe action: lower chain speed, never below the PLC's own limit *)
+    IF safe_action_in_force = ACTION_REDUCE_CHAIN THEN
+      chain_speed_cmd_raw := REAL_TO_INT(MIN(chain_speed_sp_m_per_min, ADVICE_CHAIN_MIN_SPEED_M_PER_MIN) * 100.0);
+    ELSE
+      chain_speed_cmd_raw := REAL_TO_INT(chain_speed_sp_m_per_min * 100.0);
+    END_IF;
   ELSE
     chain_speed_cmd_raw := 0;
   END_IF;
@@ -549,12 +769,108 @@ PROGRAM StenterSection
   zone_temp_x10 := REAL_TO_INT(zone_temp_c * 10.0);
   burner_output_x10 := REAL_TO_INT(burner_cmd_pct * 10.0);
 
-  (* Advice from the Fault Detective. For now the PLC only reads it and echoes
-     it back, so the path gateway -> PLC -> gateway can be checked end to end.
-     Deciding whether to accept a safe action comes later, inside PLC limits. *)
+  (* Advice as the PLC read it in this scan, so the path gateway -> PLC ->
+     gateway can be checked end to end. *)
   advice_seen_warning_code := advice_warning_code;
   advice_seen_component := advice_component;
   advice_seen_safe_action := advice_safe_action;
+
+
+  (* ===== 7. Alarms (following the ideas of ISA-18.2) =====
+     Numbers 1 to 9 are the interlocks (high priority), 10 the fan current
+     warning (medium), 11 the Fault Detective's advisory alarm (low).
+     State-based suppression: with the machine STOPPED, an open door or a
+     pressed e-stop is normal (maintenance), not an alarm. Lost field I/O
+     is always an alarm. *)
+  trip_alarms_enabled := machine_state <> STATE_STOPPED;
+
+  alarm_estop(condition := estop_active AND trip_alarms_enabled,
+      acknowledge := ack_alarm_number = 1 OR ack_alarm_number = ACK_ALL_ALARMS,
+      clock_hours := clock_hours, clock_seconds := clock_seconds);
+  alarm_estop_status := alarm_estop.status;
+  alarm_estop_priority := PRIORITY_HIGH;
+  alarm_estop_since_hours := alarm_estop.since_hours;
+  alarm_estop_since_seconds := alarm_estop.since_seconds;
+
+  alarm_door(condition := door_open AND trip_alarms_enabled,
+      acknowledge := ack_alarm_number = 2 OR ack_alarm_number = ACK_ALL_ALARMS,
+      clock_hours := clock_hours, clock_seconds := clock_seconds);
+  alarm_door_status := alarm_door.status;
+  alarm_door_priority := PRIORITY_HIGH;
+  alarm_door_since_hours := alarm_door.since_hours;
+  alarm_door_since_seconds := alarm_door.since_seconds;
+
+  alarm_overcurrent(condition := fan_overcurrent_trip AND trip_alarms_enabled,
+      acknowledge := ack_alarm_number = 3 OR ack_alarm_number = ACK_ALL_ALARMS,
+      clock_hours := clock_hours, clock_seconds := clock_seconds);
+  alarm_overcurrent_status := alarm_overcurrent.status;
+  alarm_overcurrent_priority := PRIORITY_HIGH;
+  alarm_overcurrent_since_hours := alarm_overcurrent.since_hours;
+  alarm_overcurrent_since_seconds := alarm_overcurrent.since_seconds;
+
+  alarm_overtemp(condition := overtemp_trip AND trip_alarms_enabled,
+      acknowledge := ack_alarm_number = 4 OR ack_alarm_number = ACK_ALL_ALARMS,
+      clock_hours := clock_hours, clock_seconds := clock_seconds);
+  alarm_overtemp_status := alarm_overtemp.status;
+  alarm_overtemp_priority := PRIORITY_HIGH;
+  alarm_overtemp_since_hours := alarm_overtemp.since_hours;
+  alarm_overtemp_since_seconds := alarm_overtemp.since_seconds;
+
+  alarm_chain(condition := chain_mismatch_trip AND trip_alarms_enabled,
+      acknowledge := ack_alarm_number = 5 OR ack_alarm_number = ACK_ALL_ALARMS,
+      clock_hours := clock_hours, clock_seconds := clock_seconds);
+  alarm_chain_status := alarm_chain.status;
+  alarm_chain_priority := PRIORITY_HIGH;
+  alarm_chain_since_hours := alarm_chain.since_hours;
+  alarm_chain_since_seconds := alarm_chain.since_seconds;
+
+  alarm_damper(condition := damper_fault_trip AND trip_alarms_enabled,
+      acknowledge := ack_alarm_number = 6 OR ack_alarm_number = ACK_ALL_ALARMS,
+      clock_hours := clock_hours, clock_seconds := clock_seconds);
+  alarm_damper_status := alarm_damper.status;
+  alarm_damper_priority := PRIORITY_HIGH;
+  alarm_damper_since_hours := alarm_damper.since_hours;
+  alarm_damper_since_seconds := alarm_damper.since_seconds;
+
+  alarm_fan_speed(condition := fan_not_at_speed_trip AND trip_alarms_enabled,
+      acknowledge := ack_alarm_number = 7 OR ack_alarm_number = ACK_ALL_ALARMS,
+      clock_hours := clock_hours, clock_seconds := clock_seconds);
+  alarm_fan_speed_status := alarm_fan_speed.status;
+  alarm_fan_speed_priority := PRIORITY_HIGH;
+  alarm_fan_speed_since_hours := alarm_fan_speed.since_hours;
+  alarm_fan_speed_since_seconds := alarm_fan_speed.since_seconds;
+
+  alarm_fan_feedback(condition := fan_feedback_lost_trip AND trip_alarms_enabled,
+      acknowledge := ack_alarm_number = 8 OR ack_alarm_number = ACK_ALL_ALARMS,
+      clock_hours := clock_hours, clock_seconds := clock_seconds);
+  alarm_fan_feedback_status := alarm_fan_feedback.status;
+  alarm_fan_feedback_priority := PRIORITY_HIGH;
+  alarm_fan_feedback_since_hours := alarm_fan_feedback.since_hours;
+  alarm_fan_feedback_since_seconds := alarm_fan_feedback.since_seconds;
+
+  alarm_comms(condition := comms_lost,
+      acknowledge := ack_alarm_number = 9 OR ack_alarm_number = ACK_ALL_ALARMS,
+      clock_hours := clock_hours, clock_seconds := clock_seconds);
+  alarm_comms_status := alarm_comms.status;
+  alarm_comms_priority := PRIORITY_HIGH;
+  alarm_comms_since_hours := alarm_comms.since_hours;
+  alarm_comms_since_seconds := alarm_comms.since_seconds;
+
+  alarm_current_warning(condition := current_warning_timer.Q,
+      acknowledge := ack_alarm_number = 10 OR ack_alarm_number = ACK_ALL_ALARMS,
+      clock_hours := clock_hours, clock_seconds := clock_seconds);
+  alarm_current_warning_status := alarm_current_warning.status;
+  alarm_current_warning_priority := PRIORITY_MEDIUM;
+  alarm_current_warning_since_hours := alarm_current_warning.since_hours;
+  alarm_current_warning_since_seconds := alarm_current_warning.since_seconds;
+
+  alarm_advice(condition := advice_valid,
+      acknowledge := ack_alarm_number = 11 OR ack_alarm_number = ACK_ALL_ALARMS,
+      clock_hours := clock_hours, clock_seconds := clock_seconds);
+  alarm_advice_status := alarm_advice.status;
+  alarm_advice_priority := PRIORITY_LOW;
+  alarm_advice_since_hours := alarm_advice.since_hours;
+  alarm_advice_since_seconds := alarm_advice.since_seconds;
 END_PROGRAM
 
 

@@ -33,14 +33,16 @@ from cryptography.x509.oid import ExtendedKeyUsageOID
 from pymodbus.client import AsyncModbusTcpClient
 
 import settings
-from gateway.tags import (ADVICE_FIRST_MW, ADVICE_TAGS, BIT_BASE, MW_BASE, TAGS, TEXT_TAGS, UNITS,
-                          decode_all, read_ranges)
+from gateway.tags import (ADVICE_FIRST_MW, ADVICE_TAGS, BIT_BASE, DERIVED_TAGS, MW_BASE, TAGS, TEXT_TAGS,
+                          UNITS, decode_all, read_ranges)
 
 APP_URI = "urn:stenter-fault-detective:gateway"
 UNITS_NAMESPACE = "http://www.opcfoundation.org/UA/units/un/cefact"
 VARIANT_TYPES = {"bool": ua.VariantType.Boolean, "analog": ua.VariantType.Double,
-                 "code": ua.VariantType.Int16, "text": ua.VariantType.String}
-INITIAL_VALUES = {"bool": False, "analog": 0.0, "code": 0, "text": ""}
+                 "code": ua.VariantType.Int16, "text": ua.VariantType.String, "number": ua.VariantType.Double}
+INITIAL_VALUES = {"bool": False, "analog": 0.0, "code": 0, "text": "", "number": 0.0}
+# Text tags that follow the client's advice, not the PLC (see forward_advice)
+ADVICE_TEXT_PATHS = {path for path, code_path, _ in TEXT_TAGS if code_path in ADVICE_TAGS}
 
 log = logging.getLogger("gateway")
 
@@ -130,6 +132,17 @@ async def add_variable(parent, ns, path, kind, description, analog=False):
     return Node(parent.session, result.AddedNodeId)
 
 
+async def parent_object(parts, path, section, ns):
+    """The object a variable sits in (Fan, Alarms/DoorOpen, ...), made on first use."""
+    folder = path.rsplit("/", 1)[0]
+    if folder not in parts:
+        # A folder inside a folder (Alarms/DoorOpen) sits in its own parent folder
+        parent = await parent_object(parts, folder, section, ns) if "/" in folder else section
+        parts[folder] = await parent.add_object(ua.NodeId(node_id_text(folder), ns),
+                                                ua.QualifiedName(folder.split("/")[-1], ns))
+    return parts[folder]
+
+
 async def build_address_space(server):
     """Create Objects/Stenter/Section1/... Output: dict path -> (node, kind)."""
     ns = await server.register_namespace(settings.OPCUA_NAMESPACE_URI)
@@ -138,17 +151,18 @@ async def build_address_space(server):
 
     # One object per machine part (Fan, HeatingZone, ...), in the order of the tag table
     parts = {}
-    all_paths = [(tag.path, tag.kind, tag) for tag in TAGS] + [(path, "text", None) for path, _, _ in TEXT_TAGS]
+    all_paths = ([(tag.path, tag.kind, tag.description) for tag in TAGS]
+                 + [(path, "text", f"{path.split('/')[-1]} as text") for path, _, _ in TEXT_TAGS]
+                 + [(path, kind, description) for path, kind, description, _ in DERIVED_TAGS])
     for path, _, _ in all_paths:
-        part = path.split("/")[0]
-        if part not in parts:
-            parts[part] = await section.add_object(ua.NodeId(node_id_text(part), ns), ua.QualifiedName(part, ns))
+        await parent_object(parts, path, section, ns)
 
     nodes = {}
-    for path, kind, tag in all_paths:
-        parent = parts[path.split("/")[0]]
-        description = tag.description if tag else f"{path.split('/')[-1]} as text"
+    tags = {tag.path: tag for tag in TAGS}
+    for path, kind, description in all_paths:
+        parent = await parent_object(parts, path, section, ns)
         node = await add_variable(parent, ns, path, kind, description, analog=(kind == "analog"))
+        tag = tags.get(path)
         if kind == "analog":
             # Mandatory for AnalogItemType: the normal range. Optional but useful: the unit.
             await node.add_property(ua.NodeId(node_id_text(path) + ".EURange", ns), ua.QualifiedName("EURange", 0),
@@ -299,7 +313,7 @@ async def update_from_plc(server, nodes, plc, last_values):
     for path, (node, kind) in nodes.items():
         if path in ADVICE_TAGS:
             continue      # written by clients, not by the PLC (see forward_advice)
-        if path.startswith("Advice/") and path.endswith("Text"):
+        if path in ADVICE_TEXT_PATHS:
             continue      # advice texts follow the client's advice, see forward_advice
         await publish(server, node, kind, values[path], timestamp=now)
         last_values[path] = values[path]
@@ -364,7 +378,9 @@ async def main():
     async with server:
         log.info("OPC UA gateway on opc.tcp://localhost:%d/stenter/ reading the PLC at %s:%d "
                  "(simulated machine)", port, plc_host, plc_port)
-        await run_gateway(server, nodes, plc)
+        # A faster simulated clock needs faster polling to see the same detail
+        await run_gateway(server, nodes, plc,
+                          float(os.environ.get("GATEWAY_POLL_INTERVAL_S", settings.GATEWAY_POLL_INTERVAL_S)))
 
 
 if __name__ == "__main__":
